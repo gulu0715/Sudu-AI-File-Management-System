@@ -414,8 +414,7 @@ onBeforeUnmount(() => {
     </div>
 
     <section class="welcome-row">
-      <div><span class="eyebrow">YOUR PERSONAL WORKSPACE</span><h1>Thoughts, <span>in their place.</span></h1><p>Keep the little things that matter, all in one quiet space.</p></div>
-      <div class="welcome-orb" aria-hidden="true"><span>✧</span></div>
+      <div><h1>Thoughts, <span>in their place.</span></h1><p>Keep the little things that matter, all in one quiet space.</p></div>
     </section>
 
     <section class="toolbar-panel">
@@ -427,8 +426,11 @@ onBeforeUnmount(() => {
       <div v-if="searchHistory.length && search" class="search-history">
         <span>RECENT</span><button v-for="item in searchHistory" :key="item" @click="search = item">{{ item }}</button>
       </div>
-      <div class="tag-heading"><span>YOUR TAGS</span><button class="text-button" @click="tagManagerOpen = true">Manage tags <span>↗</span></button></div>
+      <div class="tag-heading"><button class="text-button" @click="tagManagerOpen = true">Manage tags <span>↗</span></button></div>
       <div class="tag-row" role="group" aria-label="Filter notes by tag">
+        <button class="tag-chip all-filter" :class="{ active: activeTag === 'all' }" :aria-pressed="activeTag === 'all'" @click="activeTag = 'all'">
+          <span>All notes</span><span class="tag-count">{{ notes.length }}</span>
+        </button>
         <button class="tag-chip pin-filter" :class="{ active: activeTag === 'pinned' }" :aria-pressed="activeTag === 'pinned'" title="Click again to clear this filter" @click="toggleTagFilter('pinned')">
           <span class="pin-mark" aria-hidden="true">⌖</span><span>Pinned</span><span class="tag-count">{{ notes.filter(n => n.is_pinned).length }}</span>
         </button>
@@ -442,7 +444,7 @@ onBeforeUnmount(() => {
 
     <section class="notes-section">
       <div class="notes-heading">
-        <div><span class="eyebrow">THE COLLECTION</span><h2>{{ activeTag === 'pinned' ? 'Pinned notes' : activeTag === 'all' ? 'Your notes' : (tags.find(t => String(t.id) === activeTag)?.name || 'Your notes') }} <span class="result-count">{{ filteredNotes.length }}</span></h2></div>
+        <div><h2>{{ activeTag === 'pinned' ? 'Pinned notes' : activeTag === 'all' ? 'Your notes' : (tags.find(t => String(t.id) === activeTag)?.name || 'Your notes') }} <span class="result-count">{{ filteredNotes.length }}</span></h2></div>
         <div class="view-controls">
           <template v-if="selectionMode">
             <button class="subtle-button" @click="selectVisible">{{ selectedVisible ? 'Unselect visible' : 'Select visible' }}</button>
@@ -481,7 +483,7 @@ onBeforeUnmount(() => {
     <footer class="footer"><span>✦ A LITTLE SPACE FOR BIG IDEAS</span><span>Made for your thoughts.</span></footer>
 
     <div v-if="editorOpen" class="modal-backdrop" @click.self="editorOpen = false">
-      <section class="modal note-editor"><div class="modal-head"><div><span class="eyebrow">{{ noteDraft.id ? 'REFINE YOUR THOUGHT' : 'CAPTURE A THOUGHT' }}</span><h2>{{ noteDraft.id ? 'Edit note' : 'New note' }}</h2></div><button class="icon-button" @click="editorOpen = false">×</button></div>
+      <section class="modal note-editor"><div class="modal-head"><div><h2>{{ noteDraft.id ? 'Edit note' : 'New note' }}</h2></div><button class="icon-button" @click="editorOpen = false">×</button></div>
         <label class="field-label">TITLE<input v-model="noteDraft.title" maxlength="120" placeholder="Give your note a title..."></label>
         <label class="field-label">CONTENT<textarea v-model="noteDraft.content" rows="8" maxlength="20000" placeholder="Start writing..."></textarea></label>
         <div class="field-label">TAGS<div class="tag-picker"><button v-for="tag in tags" :key="tag.id" class="tag-chip" :class="{ active: noteDraft.tagIds.includes(tag.id) }" @click="noteDraft.tagIds = noteDraft.tagIds.includes(tag.id) ? noteDraft.tagIds.filter(id => id !== tag.id) : [...noteDraft.tagIds, tag.id]"><i :style="{ background: tag.color }"></i>{{ tag.name }} <span>{{ noteDraft.tagIds.includes(tag.id) ? '✓' : '+' }}</span></button><span v-if="!tags.length" class="muted">Create tags to organize your notes.</span></div></div>
@@ -489,11 +491,11 @@ onBeforeUnmount(() => {
       </section>
     </div>
 
-    <div v-if="detailNote" class="modal-backdrop" @click.self="detailNote = null"><section class="modal detail-modal"><div class="modal-head"><span class="eyebrow">NOTE DETAILS</span><button class="icon-button" @click="detailNote = null">×</button></div><div class="detail-meta">{{ detailNote.is_pinned ? '⌖ PINNED · ' : '' }}{{ formatDate(detailNote.updated_at) }}</div><h2>{{ detailNote.title }}</h2><p class="detail-content">{{ detailNote.content || 'No additional text.' }}</p><div class="note-tags detail-tags"><span v-for="tag in detailNote.tags" :key="tag.id" class="mini-tag"><i :style="{ background: tag.color }"></i>{{ tag.name }}</span></div><div class="modal-actions"><button class="danger-button" @click="deleteNote(detailNote)">Delete</button><span class="spacer"></span><button class="subtle-button" @click="togglePin(detailNote)">{{ detailNote.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="primary-button" @click="openEdit(detailNote)">Edit note</button></div></section></div>
+    <div v-if="detailNote" class="modal-backdrop" @click.self="detailNote = null"><section class="modal detail-modal"><div class="modal-head detail-modal-head"><button class="icon-button" @click="detailNote = null">×</button></div><div class="detail-meta">{{ detailNote.is_pinned ? '⌖ PINNED · ' : '' }}{{ formatDate(detailNote.updated_at) }}</div><h2>{{ detailNote.title }}</h2><p class="detail-content">{{ detailNote.content || 'No additional text.' }}</p><div class="note-tags detail-tags"><span v-for="tag in detailNote.tags" :key="tag.id" class="mini-tag"><i :style="{ background: tag.color }"></i>{{ tag.name }}</span></div><div class="modal-actions"><button class="danger-button" @click="deleteNote(detailNote)">Delete</button><span class="spacer"></span><button class="subtle-button" @click="togglePin(detailNote)">{{ detailNote.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="primary-button" @click="openEdit(detailNote)">Edit note</button></div></section></div>
 
-    <div v-if="tagManagerOpen" class="modal-backdrop" @click.self="tagManagerOpen = false"><section class="modal tag-manager"><div class="modal-head"><div><span class="eyebrow">MAKE IT YOURS</span><h2>Manage tags</h2></div><button class="icon-button" @click="tagManagerOpen = false">×</button></div><div v-if="!tags.length" class="muted tag-empty">No tags yet. Create one to start organizing.</div><div v-for="tag in tags" :key="tag.id" class="managed-tag"><span class="tag-swatch" :style="{ background: tag.color }"></span><span class="managed-tag-name">{{ tag.name }}</span><span class="muted">{{ tag.note_count }} notes</span><button class="icon-button" @click="openTagEditor(tag)">✎</button><button class="icon-button danger-text" @click="deleteTag(tag)">×</button></div><div class="modal-actions"><button class="subtle-button" @click="tagManagerOpen = false">Done</button><button class="primary-button" @click="tagManagerOpen = false; openTagEditor()">＋ Create tag</button></div></section></div>
+    <div v-if="tagManagerOpen" class="modal-backdrop" @click.self="tagManagerOpen = false"><section class="modal tag-manager"><div class="modal-head"><div><h2>Manage tags</h2></div><button class="icon-button" @click="tagManagerOpen = false">×</button></div><div v-if="!tags.length" class="muted tag-empty">No tags yet. Create one to start organizing.</div><div v-for="tag in tags" :key="tag.id" class="managed-tag"><span class="tag-swatch" :style="{ background: tag.color }"></span><span class="managed-tag-name">{{ tag.name }}</span><span class="muted">{{ tag.note_count }} notes</span><button class="icon-button" @click="openTagEditor(tag)">✎</button><button class="icon-button danger-text" @click="deleteTag(tag)">×</button></div><div class="modal-actions"><button class="subtle-button" @click="tagManagerOpen = false">Done</button><button class="primary-button" @click="tagManagerOpen = false; openTagEditor()">＋ Create tag</button></div></section></div>
 
-    <div v-if="tagEditorOpen" class="modal-backdrop tag-editor-layer" @click.self="tagEditorOpen = false"><section class="modal tag-editor"><div class="modal-head"><div><span class="eyebrow">TAG SETTINGS</span><h2>{{ editingTag ? 'Edit tag' : 'New tag' }}</h2></div><button class="icon-button" @click="tagEditorOpen = false">×</button></div><label class="field-label">TAG NAME<input v-model="tagDraft.name" maxlength="24" placeholder="e.g. Ideas, Work, Personal"></label><div class="field-label">COLOR<div class="color-options"><button v-for="color in colors" :key="color" :style="{ background: color }" :class="{ chosen: tagDraft.color === color }" @click="tagDraft.color = color" :aria-label="'Choose ' + color"></button><input type="color" v-model="tagDraft.color" aria-label="Custom tag color"></div></div><div class="modal-actions"><button class="subtle-button" @click="tagEditorOpen = false">Cancel</button><button class="primary-button" :disabled="savingTag" :aria-busy="savingTag" @click="saveTag">{{ savingTag ? 'Saving...' : 'Save tag' }}</button></div></section></div>
+    <div v-if="tagEditorOpen" class="modal-backdrop tag-editor-layer" @click.self="tagEditorOpen = false"><section class="modal tag-editor"><div class="modal-head"><div><h2>{{ editingTag ? 'Edit tag' : 'New tag' }}</h2></div><button class="icon-button" @click="tagEditorOpen = false">×</button></div><label class="field-label">TAG NAME<input v-model="tagDraft.name" maxlength="24" placeholder="e.g. Ideas, Work, Personal"></label><div class="field-label">COLOR<div class="color-options"><button v-for="color in colors" :key="color" :style="{ background: color }" :class="{ chosen: tagDraft.color === color }" @click="tagDraft.color = color" :aria-label="'Choose ' + color"></button><input type="color" v-model="tagDraft.color" aria-label="Custom tag color"></div></div><div class="modal-actions"><button class="subtle-button" @click="tagEditorOpen = false">Cancel</button><button class="primary-button" :disabled="savingTag" :aria-busy="savingTag" @click="saveTag">{{ savingTag ? 'Saving...' : 'Save tag' }}</button></div></section></div>
     <transition name="toast"><div v-if="toast" class="toast-message">{{ toast }}</div></transition>
   </main>
 </template>
