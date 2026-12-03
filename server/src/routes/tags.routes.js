@@ -1,6 +1,6 @@
 const express = require('express');
 const { pool } = require('../config/database');
-const { validateTag } = require('../utils/validation');
+const { parseId, validateTag } = require('../utils/validation');
 
 const router = express.Router();
 
@@ -31,8 +31,8 @@ router.post('/', async (req, res, next) => {
 });
 
 router.patch('/:id', async (req, res, next) => {
-  const id = Number(req.params.id);
-  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid tag ID.' });
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Invalid tag ID.' });
   const checked = validateTag(req.body || {});
   if (checked.error) return res.status(400).json({ error: checked.error });
   try {
@@ -53,8 +53,8 @@ router.patch('/:id', async (req, res, next) => {
 });
 
 router.delete('/:id', async (req, res, next) => {
-  const id = Number(req.params.id);
-  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid tag ID.' });
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Invalid tag ID.' });
   try {
     const [result] = await pool.execute('DELETE FROM tags WHERE id = ?', [id]);
     if (!result.affectedRows) return res.status(404).json({ error: 'Tag not found.' });
