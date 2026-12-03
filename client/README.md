@@ -42,7 +42,7 @@ The frontend keeps note data and tag metadata on separate refresh paths:
 - Note create, edit, pin/unpin, single delete, and batch delete refresh `/api/notes` only.
 - Tag create, rename/recolor, and delete refresh `/api/tags` only.
 - Note refresh recalculates each tag's displayed note count locally from the returned note/tag relationships.
-- Tag refresh synchronizes tag names and colors inside note cards and the open detail view without requesting the notes endpoint again.
+- Tag refresh synchronizes tag names and colors inside note cards without requesting the notes endpoint again.
 - Separate request sequence guards prevent an older notes or tags response from overwriting newer state.
 - Quiet mutation refreshes do not switch the notes area back to its initial loading screen.
 
@@ -50,7 +50,7 @@ The frontend keeps note data and tag metadata on separate refresh paths:
 
 The top application bar uses a viewport-fixed wrapper, independent of document scrolling, so the New note action remains visible while the notes list moves underneath it. The main content reserves space for the fixed bar, including a mobile safe-area offset, to avoid covering the first content row.
 
-The note display-size selector offers 2, 4, 6, 8, 10, 12, and `无`. Selecting `无` disables client-side pagination and displays all notes matching the current search/tag filters in one continuous page scroll.
+The note display-size selector offers 2, 4, 6, 8, 10, 12, and `All`. Selecting `无` disables client-side pagination and displays all notes matching the current search/tag filters in one continuous page scroll.
 
 ## Current boundaries
 
