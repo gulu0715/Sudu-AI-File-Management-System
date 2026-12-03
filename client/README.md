@@ -29,6 +29,19 @@ The browser sends same-origin relative requests such as `/api/notes` and `/api/t
 
 The current UI loads notes and tags from the API, then performs text filtering, tag filtering, and page slicing in Vue state. Search history is held in component memory and is not persisted across page reloads.
 
+## Independent section refresh
+
+The frontend keeps note data and tag metadata on separate refresh paths:
+
+- Note create, edit, pin/unpin, single delete, and batch delete refresh `/api/notes` only.
+- Tag create, rename/recolor, and delete refresh `/api/tags` only.
+- Note refresh recalculates each tag's displayed note count locally from the returned note/tag relationships.
+- Tag refresh synchronizes tag names and colors inside note cards and the open detail view without requesting the notes endpoint again.
+- Separate request sequence guards prevent an older notes or tags response from overwriting newer state.
+- Quiet mutation refreshes do not switch the notes area back to its initial loading screen.
+
+The top application bar is sticky so the New note action remains accessible while scrolling. The layout does not change the note editor or card interaction model.
+
 ## Current boundaries
 
 - There is no frontend authentication flow or account switching.
