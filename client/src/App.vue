@@ -14,6 +14,8 @@ const page = ref(1);
 const selectedIds = ref([]);
 const selectionMode = ref(false);
 const editorOpen = ref(false);
+const savingNote = ref(false);
+const savingTag = ref(false);
 const detailNote = ref(null);
 const tagManagerOpen = ref(false);
 const tagEditorOpen = ref(false);
@@ -69,6 +71,10 @@ async function loadData() {
     const [noteData, tagData] = await Promise.all([request('/api/notes'), request('/api/tags')]);
     notes.value = noteData.notes;
     tags.value = tagData.tags;
+
+    if (detailNote.value) {
+      detailNote.value = noteData.notes.find((note) => note.id === detailNote.value.id) || null;
+    }
   } catch (error) {
     errorMessage.value = error.message;
   } finally { loading.value = false; }
@@ -88,8 +94,11 @@ function openEdit(note) {
   editorOpen.value = true;
 }
 async function saveNote() {
+  if (savingNote.value) return;
   const title = noteDraft.value.title.trim();
   if (!title) return notify('Add a title before saving.');
+
+  savingNote.value = true;
   try {
     const payload = { title, content: noteDraft.value.content, tagIds: noteDraft.value.tagIds };
     if (noteDraft.value.id) {
@@ -101,7 +110,11 @@ async function saveNote() {
     }
     editorOpen.value = false;
     await loadData();
-  } catch (error) { notify(error.message); }
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    savingNote.value = false;
+  }
 }
 async function togglePin(note) {
   try {
@@ -206,8 +219,11 @@ function openTagEditor(tag = null) {
   tagEditorOpen.value = true;
 }
 async function saveTag() {
+  if (savingTag.value) return;
   const name = tagDraft.value.name.trim();
   if (!name) return notify('Enter a tag name.');
+
+  savingTag.value = true;
   try {
     if (editingTag.value) {
       await request('/api/tags/' + editingTag.value.id, { method: 'PATCH', body: JSON.stringify({ name, color: tagDraft.value.color }) });
@@ -218,12 +234,17 @@ async function saveTag() {
     }
     tagEditorOpen.value = false;
     await loadData();
-  } catch (error) { notify(error.message); }
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    savingTag.value = false;
+  }
 }
 async function deleteTag(tag) {
   if (!confirm('Delete the tag "' + tag.name + '"? Notes will remain.')) return;
   try {
     await request('/api/tags/' + tag.id, { method: 'DELETE' });
+    noteDraft.value.tagIds = noteDraft.value.tagIds.filter((id) => Number(id) !== Number(tag.id));
     if (activeTag.value === String(tag.id)) activeTag.value = 'all';
     await loadData();
     notify('Tag deleted');
@@ -340,7 +361,7 @@ onBeforeUnmount(() => {
         <label class="field-label">TITLE<input v-model="noteDraft.title" maxlength="120" placeholder="Give your note a title..."></label>
         <label class="field-label">CONTENT<textarea v-model="noteDraft.content" rows="8" maxlength="20000" placeholder="Start writing..."></textarea></label>
         <div class="field-label">TAGS<div class="tag-picker"><button v-for="tag in tags" :key="tag.id" class="tag-chip" :class="{ active: noteDraft.tagIds.includes(tag.id) }" @click="noteDraft.tagIds = noteDraft.tagIds.includes(tag.id) ? noteDraft.tagIds.filter(id => id !== tag.id) : [...noteDraft.tagIds, tag.id]"><i :style="{ background: tag.color }"></i>{{ tag.name }} <span>{{ noteDraft.tagIds.includes(tag.id) ? '✓' : '+' }}</span></button><span v-if="!tags.length" class="muted">Create tags to organize your notes.</span></div></div>
-        <div class="modal-actions"><button class="subtle-button" @click="editorOpen = false">Cancel</button><button class="primary-button" @click="saveNote">Save note <span>↗</span></button></div>
+        <div class="modal-actions"><button class="subtle-button" @click="editorOpen = false">Cancel</button><button class="primary-button" :disabled="savingNote" :aria-busy="savingNote" @click="saveNote">{{ savingNote ? 'Saving...' : 'Save note' }} <span>↗</span></button></div>
       </section>
     </div>
 
@@ -348,7 +369,7 @@ onBeforeUnmount(() => {
 
     <div v-if="tagManagerOpen" class="modal-backdrop" @click.self="tagManagerOpen = false"><section class="modal tag-manager"><div class="modal-head"><div><span class="eyebrow">MAKE IT YOURS</span><h2>Manage tags</h2></div><button class="icon-button" @click="tagManagerOpen = false">×</button></div><div v-if="!tags.length" class="muted tag-empty">No tags yet. Create one to start organizing.</div><div v-for="tag in tags" :key="tag.id" class="managed-tag"><span class="tag-swatch" :style="{ background: tag.color }"></span><span class="managed-tag-name">{{ tag.name }}</span><span class="muted">{{ tag.note_count }} notes</span><button class="icon-button" @click="openTagEditor(tag)">✎</button><button class="icon-button danger-text" @click="deleteTag(tag)">×</button></div><div class="modal-actions"><button class="subtle-button" @click="tagManagerOpen = false">Done</button><button class="primary-button" @click="tagManagerOpen = false; openTagEditor()">＋ Create tag</button></div></section></div>
 
-    <div v-if="tagEditorOpen" class="modal-backdrop tag-editor-layer" @click.self="tagEditorOpen = false"><section class="modal tag-editor"><div class="modal-head"><div><span class="eyebrow">TAG SETTINGS</span><h2>{{ editingTag ? 'Edit tag' : 'New tag' }}</h2></div><button class="icon-button" @click="tagEditorOpen = false">×</button></div><label class="field-label">TAG NAME<input v-model="tagDraft.name" maxlength="24" placeholder="e.g. Ideas, Work, Personal"></label><div class="field-label">COLOR<div class="color-options"><button v-for="color in colors" :key="color" :style="{ background: color }" :class="{ chosen: tagDraft.color === color }" @click="tagDraft.color = color" :aria-label="'Choose ' + color"></button><input type="color" v-model="tagDraft.color" aria-label="Custom tag color"></div></div><div class="modal-actions"><button class="subtle-button" @click="tagEditorOpen = false">Cancel</button><button class="primary-button" @click="saveTag">Save tag</button></div></section></div>
+    <div v-if="tagEditorOpen" class="modal-backdrop tag-editor-layer" @click.self="tagEditorOpen = false"><section class="modal tag-editor"><div class="modal-head"><div><span class="eyebrow">TAG SETTINGS</span><h2>{{ editingTag ? 'Edit tag' : 'New tag' }}</h2></div><button class="icon-button" @click="tagEditorOpen = false">×</button></div><label class="field-label">TAG NAME<input v-model="tagDraft.name" maxlength="24" placeholder="e.g. Ideas, Work, Personal"></label><div class="field-label">COLOR<div class="color-options"><button v-for="color in colors" :key="color" :style="{ background: color }" :class="{ chosen: tagDraft.color === color }" @click="tagDraft.color = color" :aria-label="'Choose ' + color"></button><input type="color" v-model="tagDraft.color" aria-label="Custom tag color"></div></div><div class="modal-actions"><button class="subtle-button" @click="tagEditorOpen = false">Cancel</button><button class="primary-button" :disabled="savingTag" :aria-busy="savingTag" @click="saveTag">{{ savingTag ? 'Saving...' : 'Save tag' }}</button></div></section></div>
     <transition name="toast"><div v-if="toast" class="toast-message">{{ toast }}</div></transition>
   </main>
 </template>
