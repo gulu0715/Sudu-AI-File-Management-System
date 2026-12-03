@@ -1,6 +1,6 @@
 const express = require('express');
 const { pool } = require('../config/database');
-const { parseId, validateNote } = require('../utils/validation');
+const { parseId, validateNote, validateNotePatch } = require('../utils/validation');
 
 const router = express.Router();
 
@@ -88,36 +88,23 @@ router.post('/', async (req, res, next) => {
 router.patch('/:id', async (req, res, next) => {
   const id = parseId(req.params.id);
   if (!id) return res.status(400).json({ error: 'Invalid note ID.' });
-  const body = req.body;
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return res.status(400).json({ error: 'Request body must be a JSON object.' });
-  }
-  const supportedFields = ['title', 'content', 'tagIds', 'isPinned'];
-  if (!supportedFields.some((field) => Object.prototype.hasOwnProperty.call(body, field))) {
-    return res.status(400).json({ error: 'Provide at least one supported field to update.' });
-  }
+  const checked = validateNotePatch(req.body);
+  if (checked.error) return res.status(400).json({ error: checked.error });
+
+  const body = checked.value;
   const fields = [];
   const values = [];
   if (body.title !== undefined) {
-    if (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 120) {
-      return res.status(400).json({ error: 'Title is required and must be 120 characters or fewer.' });
-    }
-    fields.push('title = ?'); values.push(body.title.trim());
+    fields.push('title = ?');
+    values.push(body.title);
   }
   if (body.content !== undefined) {
-    if (typeof body.content !== 'string' || body.content.length > 20000) {
-      return res.status(400).json({ error: 'Content must be text and 20,000 characters or fewer.' });
-    }
-    fields.push('content = ?'); values.push(body.content);
-  }
-  if (body.tagIds !== undefined && (
-    !Array.isArray(body.tagIds) || body.tagIds.length > 30 || body.tagIds.some((tagId) => !parseId(tagId))
-  )) {
-    return res.status(400).json({ error: 'tagIds must be an array of valid tag IDs.' });
+    fields.push('content = ?');
+    values.push(body.content);
   }
   if (body.isPinned !== undefined) {
-    if (typeof body.isPinned !== 'boolean') return res.status(400).json({ error: 'isPinned must be a boolean.' });
-    fields.push('is_pinned = ?'); values.push(body.isPinned ? 1 : 0);
+    fields.push('is_pinned = ?');
+    values.push(body.isPinned ? 1 : 0);
   }
   const connection = await pool.getConnection();
   try {
