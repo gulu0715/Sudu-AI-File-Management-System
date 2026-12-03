@@ -153,6 +153,10 @@ function addSearchHistory() {
   const value = search.value.trim();
   if (value) searchHistory.value = [value, ...searchHistory.value.filter((item) => item !== value)].slice(0, 5);
 }
+function toggleTagFilter(filter) {
+  const nextFilter = String(filter);
+  activeTag.value = activeTag.value === nextFilter ? 'all' : nextFilter;
+}
 function openNewNote() {
   detailNote.value = null;
   noteDraft.value = { id: null, title: '', content: '', tagIds: [], isPinned: false };
@@ -424,11 +428,12 @@ onBeforeUnmount(() => {
         <span>RECENT</span><button v-for="item in searchHistory" :key="item" @click="search = item">{{ item }}</button>
       </div>
       <div class="tag-heading"><span>YOUR TAGS</span><button class="text-button" @click="tagManagerOpen = true">Manage tags <span>↗</span></button></div>
-      <div class="tag-row">
-        <button class="filter-chip" :class="{ active: activeTag === 'all' }" @click="activeTag = 'all'">All notes <span>{{ notes.length }}</span></button>
-        <button class="filter-chip pinned-chip" :class="{ active: activeTag === 'pinned' }" @click="activeTag = 'pinned'"><span class="pin-symbol">⌖</span> Pinned <span>{{ notes.filter(n => n.is_pinned).length }}</span></button>
-        <button v-for="tag in tags" :key="tag.id" class="tag-chip" :class="{ active: activeTag === String(tag.id) }" @click="activeTag = String(tag.id)">
-          <i :style="{ background: tag.color }"></i>{{ tag.name }} <span>{{ tag.note_count }}</span>
+      <div class="tag-row" role="group" aria-label="Filter notes by tag">
+        <button class="tag-chip pin-filter" :class="{ active: activeTag === 'pinned' }" :aria-pressed="activeTag === 'pinned'" title="Click again to clear this filter" @click="toggleTagFilter('pinned')">
+          <span class="pin-mark" aria-hidden="true">⌖</span><span>Pinned</span><span class="tag-count">{{ notes.filter(n => n.is_pinned).length }}</span>
+        </button>
+        <button v-for="tag in tags" :key="tag.id" class="tag-chip" :style="{ '--tag-color': tag.color }" :class="{ active: activeTag === String(tag.id) }" :aria-pressed="activeTag === String(tag.id)" title="Click again to clear this filter" @click="toggleTagFilter(tag.id)">
+          <i class="tag-dot" :style="{ background: tag.color }"></i><span class="tag-name">{{ tag.name }}</span><span class="tag-count">{{ tag.note_count }}</span>
         </button>
         <button class="add-tag-chip" @click="openTagEditor()">＋ Add tag</button>
       </div>
@@ -446,7 +451,7 @@ onBeforeUnmount(() => {
             <button class="icon-button" @click="cancelSelection" aria-label="Cancel selection">×</button>
           </template>
           <template v-else>
-            <label class="page-size">Show <select v-model="pageSize"><option v-for="n in [2,4,6,8,10,12]" :key="n" :value="n">{{ n }}</option><option value="all">无</option></select></label>
+            <label class="page-size">Show <select v-model="pageSize"><option v-for="n in [2,4,6,8,10,12]" :key="n" :value="n">{{ n }}</option><option value="all">All</option></select></label>
             <div class="segmented"><button :class="{ active: viewMode === 'grid' }" @click="viewMode = 'grid'" aria-label="Grid view">▦</button><button :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'" aria-label="List view">☷</button></div>
           </template>
         </div>
