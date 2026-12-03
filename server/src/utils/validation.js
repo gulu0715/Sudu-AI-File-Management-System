@@ -42,6 +42,52 @@ function validateNote(body) {
   };
 }
 
+function validateNotePatch(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { error: 'Request body must be a JSON object.' };
+  }
+
+  const supportedFields = ['title', 'content', 'tagIds', 'isPinned'];
+  if (!supportedFields.some((field) => body[field] !== undefined)) {
+    return { error: 'Provide at least one supported field to update.' };
+  }
+
+  const value = {};
+  if (body.title !== undefined) {
+    if (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > MAX_TITLE_LENGTH) {
+      return { error: `Title is required and must be ${MAX_TITLE_LENGTH} characters or fewer.` };
+    }
+    value.title = body.title.trim();
+  }
+
+  if (body.content !== undefined) {
+    if (typeof body.content !== 'string' || body.content.length > MAX_CONTENT_LENGTH) {
+      return { error: `Content must be text and ${MAX_CONTENT_LENGTH.toLocaleString('en-US')} characters or fewer.` };
+    }
+    value.content = body.content;
+  }
+
+  if (body.tagIds !== undefined) {
+    if (
+      !Array.isArray(body.tagIds) ||
+      body.tagIds.length > MAX_TAGS_PER_NOTE ||
+      body.tagIds.some((id) => !parseId(id))
+    ) {
+      return { error: 'tagIds must be an array of valid tag IDs.' };
+    }
+    value.tagIds = [...new Set(body.tagIds.map(Number))];
+  }
+
+  if (body.isPinned !== undefined) {
+    if (typeof body.isPinned !== 'boolean') {
+      return { error: 'isPinned must be a boolean.' };
+    }
+    value.isPinned = body.isPinned;
+  }
+
+  return { value };
+}
+
 function validateTag(body) {
   const source = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
   const name = typeof source.name === 'string' ? source.name.trim() : '';
@@ -57,4 +103,4 @@ function validateTag(body) {
   return { value: { name, color: color.toUpperCase() } };
 }
 
-module.exports = { parseId, validateNote, validateTag };
+module.exports = { parseId, validateNote, validateNotePatch, validateTag };
