@@ -16,6 +16,10 @@ const selectionMode = ref(false);
 const editorOpen = ref(false);
 const savingNote = ref(false);
 const savingTag = ref(false);
+const deletingSelection = ref(false);
+const pendingNoteIds = ref([]);
+const pendingTagIds = ref([]);
+const openMenuNoteId = ref(null);
 const detailNote = ref(null);
 const tagManagerOpen = ref(false);
 const tagEditorOpen = ref(false);
@@ -25,6 +29,7 @@ const noteDraft = ref({ id: null, title: '', content: '', tagIds: [], isPinned: 
 const searchHistory = ref([]);
 let toastTimer;
 let pressTimer;
+let loadSequence = 0;
 let pointerDown = false;
 let pointerStart = null;
 let dragSelecting = false;
@@ -65,10 +70,14 @@ async function request(path, options = {}) {
   return response.status === 204 ? null : response.json();
 }
 async function loadData() {
+  const currentLoad = ++loadSequence;
   loading.value = true;
   errorMessage.value = '';
+
   try {
     const [noteData, tagData] = await Promise.all([request('/api/notes'), request('/api/tags')]);
+    if (currentLoad !== loadSequence) return;
+
     notes.value = noteData.notes;
     tags.value = tagData.tags;
 
@@ -76,8 +85,19 @@ async function loadData() {
       detailNote.value = noteData.notes.find((note) => note.id === detailNote.value.id) || null;
     }
   } catch (error) {
-    errorMessage.value = error.message;
-  } finally { loading.value = false; }
+    if (currentLoad === loadSequence) errorMessage.value = error.message;
+  } finally {
+    if (currentLoad === loadSequence) loading.value = false;
+  }
+}
+function closeCardMenu() {
+  openMenuNoteId.value = null;
+}
+function toggleCardMenu(note) {
+  openMenuNoteId.value = openMenuNoteId.value === note.id ? null : note.id;
+}
+function onGlobalPointerDown(event) {
+  if (!event.target.closest?.('.card-menu')) closeCardMenu();
 }
 function addSearchHistory() {
   const value = search.value.trim();
@@ -89,6 +109,7 @@ function openNewNote() {
   editorOpen.value = true;
 }
 function openEdit(note) {
+  closeCardMenu();
   detailNote.value = null;
   noteDraft.value = { id: note.id, title: note.title, content: note.content, tagIds: note.tags.map((tag) => tag.id), isPinned: note.is_pinned };
   editorOpen.value = true;
@@ -117,20 +138,44 @@ async function saveNote() {
   }
 }
 async function togglePin(note) {
+  if (pendingNoteIds.value.includes(note.id)) return;
+
+  const wasPinned = Boolean(note.is_pinned);
+  pendingNoteIds.value = [...pendingNoteIds.value, note.id];
+  closeCardMenu();
+
   try {
-    await request('/api/notes/' + note.id, { method: 'PATCH', body: JSON.stringify({ isPinned: !note.is_pinned }) });
+    await request('/api/notes/' + note.id, {
+      method: 'PATCH',
+      body: JSON.stringify({ isPinned: !wasPinned })
+    });
     await loadData();
-    notify(note.is_pinned ? 'Removed from Pinned' : 'Pinned note');
-  } catch (error) { notify(error.message); }
+    notify(wasPinned ? 'Removed from Pinned' : 'Pinned note');
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    pendingNoteIds.value = pendingNoteIds.value.filter((id) => id !== note.id);
+  }
 }
 async function deleteNote(note) {
+  if (pendingNoteIds.value.includes(note.id)) return;
   if (!confirm('Delete this note? This cannot be undone.')) return;
+
+  pendingNoteIds.value = [...pendingNoteIds.value, note.id];
+  closeCardMenu();
+
   try {
     await request('/api/notes/' + note.id, { method: 'DELETE' });
-    detailNote.value = null;
+    if (detailNote.value?.id === note.id) detailNote.value = null;
+    selectedIds.value = selectedIds.value.filter((id) => id !== note.id);
+    if (!selectedIds.value.length) selectionMode.value = false;
     await loadData();
     notify('Note deleted');
-  } catch (error) { notify(error.message); }
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    pendingNoteIds.value = pendingNoteIds.value.filter((id) => id !== note.id);
+  }
 }
 function toggleSelection(note) {
   if (!selectionMode.value) return;
@@ -192,6 +237,7 @@ function cancelPointer() {
   clearTimeout(pressTimer);
 }
 function handleCardClick(note) {
+  closeCardMenu();
   if (suppressClick) { suppressClick = false; return; }
   if (selectionMode.value) toggleSelection(note);
   else detailNote.value = note;
@@ -205,13 +251,24 @@ function selectVisible() {
 }
 function cancelSelection() { selectedIds.value = []; selectionMode.value = false; }
 async function batchDelete() {
-  if (!selectedIds.value.length || !confirm('Delete ' + selectedIds.value.length + ' selected notes? This cannot be undone.')) return;
+  if (deletingSelection.value || !selectedIds.value.length) return;
+  const idsToDelete = [...selectedIds.value];
+  if (!confirm('Delete ' + idsToDelete.length + ' selected notes? This cannot be undone.')) return;
+
+  deletingSelection.value = true;
   try {
-    const result = await request('/api/notes/batch-delete', { method: 'POST', body: JSON.stringify({ ids: selectedIds.value }) });
+    const result = await request('/api/notes/batch-delete', {
+      method: 'POST',
+      body: JSON.stringify({ ids: idsToDelete })
+    });
     notify(result.deletedCount + ' notes deleted');
     cancelSelection();
     await loadData();
-  } catch (error) { notify(error.message); }
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    deletingSelection.value = false;
+  }
 }
 function openTagEditor(tag = null) {
   editingTag.value = tag;
@@ -241,14 +298,21 @@ async function saveTag() {
   }
 }
 async function deleteTag(tag) {
+  if (pendingTagIds.value.includes(tag.id)) return;
   if (!confirm('Delete the tag "' + tag.name + '"? Notes will remain.')) return;
+
+  pendingTagIds.value = [...pendingTagIds.value, tag.id];
   try {
     await request('/api/tags/' + tag.id, { method: 'DELETE' });
     noteDraft.value.tagIds = noteDraft.value.tagIds.filter((id) => Number(id) !== Number(tag.id));
     if (activeTag.value === String(tag.id)) activeTag.value = 'all';
     await loadData();
     notify('Tag deleted');
-  } catch (error) { notify(error.message); }
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    pendingTagIds.value = pendingTagIds.value.filter((id) => id !== tag.id);
+  }
 }
 function formatDate(value) {
   if (!value) return '';
@@ -267,12 +331,14 @@ function onKeydown(event) {
 onMounted(() => {
   loadData();
   window.addEventListener('keydown', onKeydown);
+  window.addEventListener('pointerdown', onGlobalPointerDown);
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('pointerup', finishPointer);
   window.addEventListener('pointercancel', cancelPointer);
 });
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('pointerdown', onGlobalPointerDown);
   window.removeEventListener('pointermove', onPointerMove);
   window.removeEventListener('pointerup', finishPointer);
   window.removeEventListener('pointercancel', cancelPointer);
@@ -323,7 +389,7 @@ onBeforeUnmount(() => {
           <template v-if="selectionMode">
             <button class="subtle-button" @click="selectVisible">{{ selectedVisible ? 'Unselect visible' : 'Select visible' }}</button>
             <span class="selected-count">{{ selectedIds.length }} selected</span>
-            <button class="danger-button" @click="batchDelete">Delete selected</button>
+            <button class="danger-button" :disabled="deletingSelection" @click="batchDelete">{{ deletingSelection ? 'Deleting...' : 'Delete selected' }}</button>
             <button class="icon-button" @click="cancelSelection" aria-label="Cancel selection">×</button>
           </template>
           <template v-else>
@@ -340,8 +406,8 @@ onBeforeUnmount(() => {
         <article v-for="note in visibleNotes" :key="note.id" :data-note-id="note.id" class="note-card" :class="{ pinned: note.is_pinned, selected: selectedIds.includes(note.id) }"
           @click="handleCardClick(note)" @pointerdown="startPress(note, $event)" @pointerenter="dragSelect(note)">
           <div class="note-card-top"><span v-if="note.is_pinned" class="pin-label">⌖ PINNED</span><span v-else class="note-date">{{ formatDate(note.updated_at) }}</span>
-            <div class="card-menu" @click.stop><button class="more-button" :aria-label="'Actions for ' + note.title" @click="note._menu = !note._menu">···</button>
-              <div v-if="note._menu" class="menu-popover"><button @click="detailNote = note; note._menu = false">Open</button><button @click="openEdit(note); note._menu = false">Edit</button><button @click="togglePin(note); note._menu = false">{{ note.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="menu-danger" @click="deleteNote(note); note._menu = false">Delete</button></div>
+            <div class="card-menu" @click.stop><button class="more-button" :aria-label="'Actions for ' + note.title" @click="toggleCardMenu(note)">···</button>
+              <div v-if="openMenuNoteId === note.id" class="menu-popover"><button @click="detailNote = note; closeCardMenu()">Open</button><button @click="openEdit(note)">Edit</button><button :disabled="pendingNoteIds.includes(note.id)" @click="togglePin(note)">{{ note.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="menu-danger" :disabled="pendingNoteIds.includes(note.id)" @click="deleteNote(note)">Delete</button></div>
             </div>
           </div>
           <h3>{{ note.title }}</h3>
