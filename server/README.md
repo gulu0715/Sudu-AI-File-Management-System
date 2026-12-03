@@ -4,7 +4,7 @@ The `server/` directory contains the Express 5 API, MySQL connection pool, reque
 
 ## Hosted runtime
 
-The production backend runs as the Oskello App service on Railway. It serves the built Vue frontend and provides the REST API from the same application origin. It connects to the separate Railway MySQL service using Railway-provided `MYSQL*` environment variables.
+The production backend runs as the 四角星 App service on Railway. It serves the built Vue frontend and provides the REST API from the same application origin. It connects to the separate Railway MySQL service using Railway-provided `MYSQL*` environment variables.
 
 The live backend does not depend on a MySQL server installed on the developer's computer. The browser also does not connect directly to MySQL; all database access is handled by the Express API.
 
