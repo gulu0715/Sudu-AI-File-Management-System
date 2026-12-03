@@ -40,7 +40,9 @@ The frontend keeps note data and tag metadata on separate refresh paths:
 - Separate request sequence guards prevent an older notes or tags response from overwriting newer state.
 - Quiet mutation refreshes do not switch the notes area back to its initial loading screen.
 
-The top application bar is sticky so the New note action remains accessible while scrolling. The layout does not change the note editor or card interaction model.
+The top application bar uses a viewport-fixed wrapper, independent of the document scroll, so the New note action remains visible while the notes list moves underneath it. The main content reserves space for the fixed bar, including a mobile safe-area offset, to avoid covering the first content row. The layout does not change the note editor or card interaction model.
+
+The note display-size selector offers 2, 4, 6, 8, 10, 12, and `无`. Selecting `无` disables client-side pagination and displays all notes matching the current search/tag filters in one continuous page scroll.
 
 ## Current boundaries
 
