@@ -6,10 +6,10 @@ body{margin:0;min-width:320px;min-height:100vh}
 button,input,textarea,select{font:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #9b8cff;outline-offset:3px}
-.app-shell{min-height:100vh;padding:25px max(20px,calc((100vw - 1160px)/2)) 18px;background:radial-gradient(720px circle at 7% 9%,rgba(105,70,244,.13),transparent 63%),radial-gradient(640px circle at 93% 11%,rgba(20,176,209,.09),transparent 62%),radial-gradient(500px circle at 50% 90%,rgba(93,77,188,.06),transparent 65%),linear-gradient(145deg,#080b19 0%,#0c1530 54%,#0a1024 100%);position:relative;overflow:hidden}
+.app-shell{min-height:100vh;padding:25px max(20px,calc((100vw - 1160px)/2)) 18px;background:radial-gradient(720px circle at 7% 9%,rgba(105,70,244,.13),transparent 63%),radial-gradient(640px circle at 93% 11%,rgba(20,176,209,.09),transparent 62%),radial-gradient(500px circle at 50% 90%,rgba(93,77,188,.06),transparent 65%),linear-gradient(145deg,#080b19 0%,#0c1530 54%,#0a1024 100%);position:relative}
 .app-shell:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.12;background-image:radial-gradient(#b8c5ff 0.55px,transparent .55px);background-size:29px 29px;mask-image:linear-gradient(to bottom,black,transparent 82%)}
 .topbar,.welcome-row,.toolbar-panel,.notes-section,.footer{position:relative;z-index:1}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.topbar{position:sticky;top:0;z-index:15;margin-top:-25px;padding-top:25px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:rgba(8,13,28,.84);backdrop-filter:blur(16px)}
 .brand{display:inline-flex;align-items:center;gap:11px;color:inherit;text-decoration:none}
 .brand-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:linear-gradient(140deg,#8064ff,#39b9d5);box-shadow:0 8px 24px rgba(116,94,255,.22);font-size:20px}
 .brand-copy{display:grid;gap:4px}.brand-copy strong{font-family:Manrope,sans-serif;font-size:15px;letter-spacing:-.2px}.brand-copy small{color:#7784a9;font-size:9px;letter-spacing:1px}
@@ -23,6 +23,7 @@ h1,h2,h3,p{margin-top:0}.welcome-row h1{font:700 clamp(27px,4vw,38px)/1.2 Manrop
 .search-wrap{height:42px;display:flex;align-items:center;gap:10px;padding:0 12px;border:1px solid rgba(178,192,235,.13);border-radius:10px;background:rgba(6,12,29,.42)}
 .search-icon{font-size:23px;color:#7f8eb5;transform:rotate(-20deg)}.search-wrap input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#f2f4ff;font-size:12px}.search-wrap input::placeholder{color:#657292}.clear-search{border:0;background:transparent;color:#93a0c2;font-size:19px}
 .search-history{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 2px 0}.search-history span{font-size:8px;letter-spacing:1px;color:#667496}.search-history button{border:1px solid rgba(174,185,226,.13);border-radius:20px;background:transparent;color:#9ca8c6;padding:4px 9px;font-size:10px}
+.tag-refresh-error{margin:9px 2px 0;color:#e8a0ac;font-size:9px}.tag-refresh-error .text-button{margin-left:5px;padding:0}
 .tag-heading{display:flex;align-items:center;justify-content:space-between;margin:18px 1px 10px}.tag-heading>span{font-size:9px;letter-spacing:1.3px;color:#8996b7;font-weight:700}.text-button{border:0;background:transparent;color:#9c91e8;font-size:10px}.text-button span{margin-left:4px}
 .tag-row,.tag-picker{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .filter-chip,.tag-chip,.add-tag-chip{display:inline-flex;align-items:center;gap:7px;min-height:29px;border:1px solid rgba(174,185,226,.13);border-radius:8px;padding:5px 10px;background:rgba(8,14,32,.42);color:#aeb9d6;font-size:10px;white-space:nowrap;transition:.16s}
