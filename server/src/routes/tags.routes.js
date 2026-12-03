@@ -1,15 +1,8 @@
 const express = require('express');
 const { pool } = require('../config/database');
+const { validateTag } = require('../utils/validation');
 
 const router = express.Router();
-
-function validateTag(body) {
-  const name = typeof body.name === 'string' ? body.name.trim() : '';
-  const color = typeof body.color === 'string' ? body.color : '#9B8CFF';
-  if (!name || name.length > 24) return { error: 'Tag name is required and must be 24 characters or fewer.' };
-  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return { error: 'Tag color must be a six-digit hex color.' };
-  return { value: { name, color: color.toUpperCase() } };
-}
 
 router.get('/', async (_req, res, next) => {
   try {
