@@ -1,6 +1,6 @@
 # Database
 
-Oskello uses MySQL 8 and the `mysql2` promise client. The application schema contains three tables.
+四角星 uses MySQL 8 and the `mysql2` promise client. The application schema contains three tables.
 
 ## Actual production database
 
