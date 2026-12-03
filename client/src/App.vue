@@ -405,16 +405,16 @@ onBeforeUnmount(() => {
   <main class="app-shell">
     <div class="topbar-fixed">
       <header class="topbar">
-        <a class="brand" href="/" aria-label="Aurora Notes home">
+        <a class="brand" href="/" aria-label="Oskello home">
           <span class="brand-mark">✦</span>
-          <span class="brand-copy"><strong>Aurora Notes</strong><small>A LITTLE SPACE FOR BIG IDEAS</small></span>
+          <span class="brand-copy"><strong>Oskello</strong></span>
         </a>
         <button class="primary-button new-note-button" @click="openNewNote"><span>＋</span> New note</button>
       </header>
     </div>
 
     <section class="welcome-row">
-      <div><h1>Thoughts, <span>in their place.</span></h1><p>Keep the little things that matter, all in one quiet space.</p></div>
+      <div><h1>Thoughts, <span>in their place.</span></h1></div>
     </section>
 
     <section class="toolbar-panel">
@@ -477,10 +477,8 @@ onBeforeUnmount(() => {
         </article>
       </div>
       <div v-if="!loading && pageSize !== 'all' && filteredNotes.length > pageSize" class="pagination"><button :disabled="page === 1" @click="page--">←</button><span>{{ page }} / {{ pageCount }}</span><button :disabled="page === pageCount" @click="page++">→</button></div>
-      <p class="gesture-hint" v-if="!loading && filteredNotes.length">Tip: press and hold a note to select multiple notes.</p>
     </section>
 
-    <footer class="footer"><span>✦ A LITTLE SPACE FOR BIG IDEAS</span><span>Made for your thoughts.</span></footer>
 
     <div v-if="editorOpen" class="modal-backdrop" @click.self="editorOpen = false">
       <section class="modal note-editor"><div class="modal-head"><div><h2>{{ noteDraft.id ? 'Edit note' : 'New note' }}</h2></div><button class="icon-button" @click="editorOpen = false">×</button></div>
