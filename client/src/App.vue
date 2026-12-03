@@ -157,6 +157,27 @@ function toggleTagFilter(filter) {
   const nextFilter = String(filter);
   activeTag.value = activeTag.value === nextFilter ? 'all' : nextFilter;
 }
+function highlightParts(value) {
+  const text = String(value ?? '');
+  const query = search.value.trim();
+  if (!query) return [{ text, match: false }];
+
+  const source = text.toLowerCase();
+  const target = query.toLowerCase();
+  const parts = [];
+  let cursor = 0;
+
+  while (cursor < text.length) {
+    const index = source.indexOf(target, cursor);
+    if (index === -1) break;
+    if (index > cursor) parts.push({ text: text.slice(cursor, index), match: false });
+    parts.push({ text: text.slice(index, index + query.length), match: true });
+    cursor = index + query.length;
+  }
+
+  if (cursor < text.length) parts.push({ text: text.slice(cursor), match: false });
+  return parts.length ? parts : [{ text, match: false }];
+}
 function openNewNote() {
   detailNote.value = null;
   noteDraft.value = { id: null, title: '', content: '', tagIds: [], isPinned: false };
@@ -405,9 +426,9 @@ onBeforeUnmount(() => {
   <main class="app-shell">
     <div class="topbar-fixed">
       <header class="topbar">
-        <a class="brand" href="/" aria-label="Oskello home">
+        <a class="brand" href="/" aria-label="四角星首页">
           <span class="brand-mark">✦</span>
-          <span class="brand-copy"><strong>Oskello</strong></span>
+          <span class="brand-copy"><strong>四角星</strong></span>
         </a>
         <button class="primary-button new-note-button" @click="openNewNote"><span>＋</span> New note</button>
       </header>
@@ -470,8 +491,8 @@ onBeforeUnmount(() => {
               <div v-if="openMenuNoteId === note.id" class="menu-popover"><button @click="detailNote = note; closeCardMenu()">Open</button><button @click="openEdit(note)">Edit</button><button :disabled="pendingNoteIds.includes(note.id)" @click="togglePin(note)">{{ note.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="menu-danger" :disabled="pendingNoteIds.includes(note.id)" @click="deleteNote(note)">Delete</button></div>
             </div>
           </div>
-          <h3>{{ note.title }}</h3>
-          <p class="note-excerpt">{{ note.content || 'No additional text' }}</p>
+          <h3><template v-for="(part, index) in highlightParts(note.title)" :key="index"><mark v-if="part.match" class="search-highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></h3>
+          <p class="note-excerpt"><template v-for="(part, index) in highlightParts(note.content || 'No additional text')" :key="index"><mark v-if="part.match" class="search-highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></p>
           <div class="note-card-bottom"><div class="note-tags"><span v-for="tag in note.tags" :key="tag.id" class="mini-tag"><i :style="{ background: tag.color }"></i>{{ tag.name }}</span></div><span class="open-arrow">↗</span></div>
           <span v-if="selectionMode" class="selection-mark">{{ selectedIds.includes(note.id) ? '✓' : '' }}</span>
         </article>
@@ -489,7 +510,7 @@ onBeforeUnmount(() => {
       </section>
     </div>
 
-    <div v-if="detailNote" class="modal-backdrop" @click.self="detailNote = null"><section class="modal detail-modal"><div class="modal-head detail-modal-head"><button class="icon-button" @click="detailNote = null">×</button></div><div class="detail-meta">{{ detailNote.is_pinned ? '⌖ PINNED · ' : '' }}{{ formatDate(detailNote.updated_at) }}</div><h2>{{ detailNote.title }}</h2><p class="detail-content">{{ detailNote.content || 'No additional text.' }}</p><div class="note-tags detail-tags"><span v-for="tag in detailNote.tags" :key="tag.id" class="mini-tag"><i :style="{ background: tag.color }"></i>{{ tag.name }}</span></div><div class="modal-actions"><button class="danger-button" @click="deleteNote(detailNote)">Delete</button><span class="spacer"></span><button class="subtle-button" @click="togglePin(detailNote)">{{ detailNote.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="primary-button" @click="openEdit(detailNote)">Edit note</button></div></section></div>
+    <div v-if="detailNote" class="modal-backdrop" @click.self="detailNote = null"><section class="modal detail-modal"><div class="modal-head detail-modal-head"><button class="icon-button" @click="detailNote = null">×</button></div><div class="detail-meta">{{ detailNote.is_pinned ? '⌖ PINNED · ' : '' }}{{ formatDate(detailNote.updated_at) }}</div><h2><template v-for="(part, index) in highlightParts(detailNote.title)" :key="index"><mark v-if="part.match" class="search-highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></h2><p class="detail-content"><template v-for="(part, index) in highlightParts(detailNote.content || 'No additional text.')" :key="index"><mark v-if="part.match" class="search-highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></p><div class="note-tags detail-tags"><span v-for="tag in detailNote.tags" :key="tag.id" class="mini-tag"><i :style="{ background: tag.color }"></i>{{ tag.name }}</span></div><div class="modal-actions"><button class="danger-button" @click="deleteNote(detailNote)">Delete</button><span class="spacer"></span><button class="subtle-button" @click="togglePin(detailNote)">{{ detailNote.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="primary-button" @click="openEdit(detailNote)">Edit note</button></div></section></div>
 
     <div v-if="tagManagerOpen" class="modal-backdrop" @click.self="tagManagerOpen = false"><section class="modal tag-manager"><div class="modal-head"><div><h2>Manage tags</h2></div><button class="icon-button" @click="tagManagerOpen = false">×</button></div><div v-if="!tags.length" class="muted tag-empty">No tags yet. Create one to start organizing.</div><div v-for="tag in tags" :key="tag.id" class="managed-tag"><span class="tag-swatch" :style="{ background: tag.color }"></span><span class="managed-tag-name">{{ tag.name }}</span><span class="muted">{{ tag.note_count }} notes</span><button class="icon-button" @click="openTagEditor(tag)">✎</button><button class="icon-button danger-text" @click="deleteTag(tag)">×</button></div><div class="modal-actions"><button class="subtle-button" @click="tagManagerOpen = false">Done</button><button class="primary-button" @click="tagManagerOpen = false; openTagEditor()">＋ Create tag</button></div></section></div>
 
