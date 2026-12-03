@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "test": "node --test",
+    "test": "node --test test/validation.test.js test/notes.test.js",
     "test:integration": "node --test integration-tests/*.test.js"
   },
   "dependencies": {
