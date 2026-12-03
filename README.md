@@ -4,7 +4,7 @@ Four-Point Star is a full-stack notes application built for the SuDu AI full-sta
 
 ## Live application
 
-**Live demo:** https://aurora-notes-app-production.up.railway.app  
+**Live demo:** https://four-point-star.up.railway.app  
 **Source code:** https://github.com/gulu0715/Sudu-AI-File-Management-System
 
 The live demo is hosted online. The running application uses Railway for both the application service and the MySQL database; a local MySQL installation is not required to open or use the demo.
