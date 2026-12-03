@@ -1,0 +1,172 @@
+const express = require('express');
+const { pool } = require('../config/database');
+
+const router = express.Router();
+
+function parseId(value) {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function validateNote(body) {
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  const content = typeof body.content === 'string' ? body.content : '';
+  const tagIds = body.tagIds === undefined ? [] : body.tagIds;
+  if (!title || title.length > 120) return { error: 'Title is required and must be 120 characters or fewer.' };
+  if (content.length > 20000) return { error: 'Content must be 20,000 characters or fewer.' };
+  if (!Array.isArray(tagIds) || tagIds.length > 30 || tagIds.some((id) => !parseId(id))) {
+    return { error: 'tagIds must be an array of valid tag IDs.' };
+  }
+  return { value: { title, content, tagIds: [...new Set(tagIds.map(Number))] } };
+}
+
+async function attachTags(rows) {
+  if (!rows.length) return [];
+  const ids = rows.map((row) => row.id);
+  const [tagRows] = await pool.query(
+    `SELECT nt.note_id, t.id, t.name, t.color
+     FROM note_tags nt JOIN tags t ON t.id = nt.tag_id
+     WHERE nt.note_id IN (?) ORDER BY t.name ASC`,
+    [ids]
+  );
+  const byNote = new Map(ids.map((id) => [id, []]));
+  for (const tag of tagRows) byNote.get(tag.note_id)?.push({ id: tag.id, name: tag.name, color: tag.color });
+  return rows.map((row) => ({ ...row, is_pinned: Boolean(row.is_pinned), tags: byNote.get(row.id) || [] }));
+}
+
+router.get('/', async (req, res, next) => {
+  try {
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
+    const tagId = req.query.tagId ? parseId(req.query.tagId) : null;
+    if (req.query.tagId && !tagId) return res.status(400).json({ error: 'Invalid tagId.' });
+    const pinned = req.query.pinned === 'true' ? 1 : req.query.pinned === 'false' ? 0 : null;
+    const conditions = [];
+    const params = [];
+    if (search) {
+      conditions.push('(n.title LIKE ? OR n.content LIKE ?)');
+      params.push(`%${search}%`, `%${search}%`);
+    }
+    if (tagId) {
+      conditions.push('EXISTS (SELECT 1 FROM note_tags ntf WHERE ntf.note_id = n.id AND ntf.tag_id = ?)');
+      params.push(tagId);
+    }
+    if (pinned !== null) {
+      conditions.push('n.is_pinned = ?');
+      params.push(pinned);
+    }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const [rows] = await pool.query(
+      `SELECT n.id, n.title, n.content, n.is_pinned, n.created_at, n.updated_at
+       FROM notes n ${where}
+       ORDER BY n.is_pinned DESC, n.updated_at DESC, n.id DESC`,
+      params
+    );
+    res.json({ notes: await attachTags(rows) });
+  } catch (error) { next(error); }
+});
+
+router.post('/', async (req, res, next) => {
+  const checked = validateNote(req.body || {});
+  if (checked.error) return res.status(400).json({ error: checked.error });
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.execute(
+      'INSERT INTO notes (title, content) VALUES (?, ?)',
+      [checked.value.title, checked.value.content]
+    );
+    if (checked.value.tagIds.length) {
+      const [tags] = await connection.query('SELECT id FROM tags WHERE id IN (?)', [checked.value.tagIds]);
+      if (tags.length !== checked.value.tagIds.length) throw Object.assign(new Error('One or more tags do not exist.'), { status: 400 });
+      await connection.query(
+        'INSERT INTO note_tags (note_id, tag_id) VALUES ?',
+        [checked.value.tagIds.map((id) => [result.insertId, id])]
+      );
+    }
+    await connection.commit();
+    const [rows] = await pool.query(
+      'SELECT id, title, content, is_pinned, created_at, updated_at FROM notes WHERE id = ?',
+      [result.insertId]
+    );
+    res.status(201).json({ note: (await attachTags(rows))[0] });
+  } catch (error) {
+    await connection.rollback();
+    next(error);
+  } finally { connection.release(); }
+});
+
+router.patch('/:id', async (req, res, next) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Invalid note ID.' });
+  const body = req.body || {};
+  const fields = [];
+  const values = [];
+  if (body.title !== undefined || body.content !== undefined || body.tagIds !== undefined) {
+    const checked = validateNote({
+      title: body.title === undefined ? (typeof body._currentTitle === 'string' ? body._currentTitle : '') : body.title,
+      content: body.content === undefined ? (typeof body._currentContent === 'string' ? body._currentContent : '') : body.content,
+      tagIds: body.tagIds === undefined ? [] : body.tagIds
+    });
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    if (body.title !== undefined) { fields.push('title = ?'); values.push(checked.value.title); }
+    if (body.content !== undefined) { fields.push('content = ?'); values.push(checked.value.content); }
+  }
+  if (body.isPinned !== undefined) {
+    if (typeof body.isPinned !== 'boolean') return res.status(400).json({ error: 'isPinned must be a boolean.' });
+    fields.push('is_pinned = ?'); values.push(body.isPinned ? 1 : 0);
+  }
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [existing] = await connection.execute('SELECT id FROM notes WHERE id = ? FOR UPDATE', [id]);
+    if (!existing.length) { await connection.rollback(); return res.status(404).json({ error: 'Note not found.' }); }
+    if (fields.length) {
+      values.push(id);
+      await connection.execute(`UPDATE notes SET ${fields.join(', ')} WHERE id = ?`, values);
+    }
+    if (body.tagIds !== undefined) {
+      const tagIds = [...new Set(body.tagIds.map(Number))];
+      if (tagIds.length) {
+        const [tags] = await connection.query('SELECT id FROM tags WHERE id IN (?)', [tagIds]);
+        if (tags.length !== tagIds.length) throw Object.assign(new Error('One or more tags do not exist.'), { status: 400 });
+      }
+      await connection.execute('DELETE FROM note_tags WHERE note_id = ?', [id]);
+      if (tagIds.length) await connection.query(
+        'INSERT INTO note_tags (note_id, tag_id) VALUES ?',
+        [tagIds.map((tagId) => [id, tagId])]
+      );
+    }
+    await connection.commit();
+    const [rows] = await pool.query(
+      'SELECT id, title, content, is_pinned, created_at, updated_at FROM notes WHERE id = ?',
+      [id]
+    );
+    res.json({ note: (await attachTags(rows))[0] });
+  } catch (error) {
+    await connection.rollback();
+    next(error);
+  } finally { connection.release(); }
+});
+
+router.delete('/:id', async (req, res, next) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Invalid note ID.' });
+  try {
+    const [result] = await pool.execute('DELETE FROM notes WHERE id = ?', [id]);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Note not found.' });
+    res.status(204).end();
+  } catch (error) { next(error); }
+});
+
+router.post('/batch-delete', async (req, res, next) => {
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 200 || ids.some((id) => !parseId(id))) {
+    return res.status(400).json({ error: 'ids must contain 1 to 200 valid note IDs.' });
+  }
+  try {
+    const [result] = await pool.query('DELETE FROM notes WHERE id IN (?)', [[...new Set(ids.map(Number))]]);
+    res.json({ deletedCount: result.affectedRows });
+  } catch (error) { next(error); }
+});
+
+module.exports = router;
