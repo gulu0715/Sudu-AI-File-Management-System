@@ -131,6 +131,7 @@ async function loadTags() {
     tags.value = tagData.tags;
     tagsErrorMessage.value = '';
     syncNoteTagsWithTagList();
+    updateTagCountsFromNotes();
     return true;
   } catch (error) {
     if (currentRequest === tagsLoadSequence) tagsErrorMessage.value = error.message;
