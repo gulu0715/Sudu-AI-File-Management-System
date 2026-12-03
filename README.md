@@ -1,6 +1,6 @@
-# Aurora Notes
+# Oskello
 
-Aurora Notes is a full-stack notes application built for the SuDu AI full-stack development pre-task. The project demonstrates a Vue frontend, an Express REST API, MySQL persistence, and a live cloud deployment.
+Oskello is a full-stack notes application built for the SuDu AI full-stack development pre-task. The project demonstrates a Vue frontend, an Express REST API, MySQL persistence, and a live cloud deployment.
 
 ## Live application
 
@@ -39,7 +39,7 @@ The production request flow is:
 Web browser
     |
     v
-Railway - Aurora Notes App
+Railway - Oskello App
   - Express serves the built Vue frontend
   - Express provides the REST API
     |
