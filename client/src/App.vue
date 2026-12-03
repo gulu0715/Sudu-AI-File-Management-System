@@ -426,7 +426,7 @@ onBeforeUnmount(() => {
   <main class="app-shell">
     <div class="topbar-fixed">
       <header class="topbar">
-        <a class="brand" href="/" aria-label="Four-Point Star首页">
+        <a class="brand" href="/" aria-label="Four-Point Star home">
           <span class="brand-mark">✦</span>
           <span class="brand-copy"><strong>Four-Point Star</strong></span>
         </a>
