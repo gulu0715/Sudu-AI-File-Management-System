@@ -13,13 +13,13 @@ The live demo is hosted online. The running application uses Railway for both th
 
 The implementation focuses on the notes workflows and supporting features in the pre-task:
 
-- Create, view, edit, and delete notes.
+- Create, edit, and delete notes. Selecting an existing note opens it directly in the editor.
 - Create, rename, recolor, filter, and delete custom tags.
 - Assign multiple tags to a note.
 - Pin and unpin notes; pinned notes appear first.
 - Search note titles and content.
 - Switch between grid and list layouts.
-- Choose page sizes of 2, 4, 6, 8, 10, 12, or `无` to display all matching notes without pagination.
+- Choose page sizes of 2, 4, 6, 8, 10, 12, or `All` to display all matching notes without pagination.
 - Select multiple notes with a long press, extend selection by dragging across cards, and delete selected notes in one action.
 - Responsive layout for desktop and mobile screens.
 
@@ -159,4 +159,4 @@ The following entries summarize representative AI-assisted tasks, the suggestion
 
 ## Current status
 
-The requested notes workflows are implemented and the live application is deployed. The current remaining work is a final visual review and, optionally, browser-based regression automation. Authentication, multi-user data isolation, and other commercial-product features are outside the current pre-task scope.
+The requested notes workflows are implemented and the live application is deployed. The main-branch CI verifies server unit tests and the Vue production build. Browser-based end-to-end automation is not included in the current CI workflow. Authentication, multi-user data isolation, and other commercial-product features are outside the current pre-task scope.
