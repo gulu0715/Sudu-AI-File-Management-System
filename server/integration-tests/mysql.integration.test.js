@@ -75,10 +75,10 @@ test('MySQL schema, transactions, indexes and relationship integrity', async (t)
     );
 
     assert.deepEqual(
-      tables.map((table) => table.table_name).sort(),
+      tables.map((table) => String(table.TABLE_NAME || table.table_name).toLowerCase()).sort(),
       ['note_tags', 'notes', 'tags']
     );
-    assert.ok(tables.every((table) => table.engine === 'InnoDB'));
+    assert.ok(tables.every((table) => String(table.ENGINE || table.engine) === 'InnoDB'));
   });
 
   await t.test('note/tag mapping is read correctly before transaction commit', async () => {
@@ -119,7 +119,7 @@ test('MySQL schema, transactions, indexes and relationship integrity', async (t)
   });
 
   await t.test('duplicate note/tag assignments are rejected by the composite primary key', async () => {
-    const tagId = await createTag('UniqueLink');
+    const tagId = await createTag('Dup');
     const noteId = await createNote('unique-link');
     await linkNoteTag(noteId, tagId);
 
@@ -139,8 +139,8 @@ test('MySQL schema, transactions, indexes and relationship integrity', async (t)
   });
 
   await t.test('deleting a tag removes only its links and preserves the note', async () => {
-    const tagToDelete = await createTag('DeleteTag');
-    const tagToKeep = await createTag('KeepTag');
+    const tagToDelete = await createTag('DelA');
+    const tagToKeep = await createTag('Keep');
     const noteId = await createNote('tag-cascade');
     await linkNoteTag(noteId, tagToDelete);
     await linkNoteTag(noteId, tagToKeep);
@@ -163,8 +163,8 @@ test('MySQL schema, transactions, indexes and relationship integrity', async (t)
   });
 
   await t.test('deleting a note cascades to all note/tag links', async () => {
-    const tagOne = await createTag('NoteDeleteOne');
-    const tagTwo = await createTag('NoteDeleteTwo');
+    const tagOne = await createTag('NDelA');
+    const tagTwo = await createTag('NDelB');
     const noteId = await createNote('note-cascade');
     await linkNoteTag(noteId, tagOne);
     await linkNoteTag(noteId, tagTwo);
@@ -212,8 +212,8 @@ test('MySQL schema, transactions, indexes and relationship integrity', async (t)
   });
 
   await t.test('unique tag names are enforced by the database', async () => {
-    const tagName = `${prefix}-UniqueName`;
-    const tagId = await createTag('UniqueName');
+    const tagName = `${prefix}-UName`;
+    const tagId = await createTag('UName');
 
     await assert.rejects(
       pool.execute(
