@@ -1,0 +1,51 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { parseId, validateNote, validateTag } = require('../src/utils/validation');
+
+test('parseId accepts positive safe integer IDs and digit strings', () => {
+  assert.equal(parseId(7), 7);
+  assert.equal(parseId('007'), 7);
+});
+
+test('parseId rejects invalid, unsafe, and non-integer IDs', () => {
+  for (const value of [0, -1, 1.5, '1.5', '1e2', '', ' 3 ', NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, null, {}]) {
+    assert.equal(parseId(value), null, `Expected ${String(value)} to be rejected`);
+  }
+});
+
+test('validateNote trims the title and removes duplicate tag IDs', () => {
+  assert.deepEqual(validateNote({
+    title: '  Meeting notes  ',
+    content: 'Agenda',
+    tagIds: [1, '2', 1]
+  }), {
+    value: { title: 'Meeting notes', content: 'Agenda', tagIds: [1, 2] }
+  });
+});
+
+test('validateNote allows empty content and omitted tags', () => {
+  assert.deepEqual(validateNote({ title: 'Quick note' }), {
+    value: { title: 'Quick note', content: '', tagIds: [] }
+  });
+});
+
+test('validateNote rejects missing titles, oversized content, and invalid tag IDs', () => {
+  assert.ok(validateNote({ title: '   ' }).error);
+  assert.ok(validateNote({ title: 'x'.repeat(121) }).error);
+  assert.ok(validateNote({ title: 'Valid', content: 'x'.repeat(20001) }).error);
+  assert.ok(validateNote({ title: 'Valid', tagIds: [1, 'invalid'] }).error);
+  assert.ok(validateNote({ title: 'Valid', tagIds: Array(31).fill(1) }).error);
+});
+
+test('validateTag trims names and normalizes hex colors', () => {
+  assert.deepEqual(validateTag({ name: '  Work  ', color: '#aBc123' }), {
+    value: { name: 'Work', color: '#ABC123' }
+  });
+});
+
+test('validateTag rejects invalid names and colors', () => {
+  assert.ok(validateTag({ name: '' }).error);
+  assert.ok(validateTag({ name: 'x'.repeat(25) }).error);
+  assert.ok(validateTag({ name: 'Work', color: 'red' }).error);
+  assert.ok(validateTag({ name: 'Work', color: '#12345' }).error);
+});
