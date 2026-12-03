@@ -23,7 +23,7 @@ async function attachTags(rows, database = pool) {
 
   return rows.map((row) => ({
     ...row,
-    is_pinned: Boolean(row.is_pinned),
+    is_pinned: Boolean(Number(row.is_pinned)),
     tags: tagsByNoteId.get(Number(row.id)) || []
   }));
 }
