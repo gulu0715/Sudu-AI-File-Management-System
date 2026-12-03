@@ -1,8 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { once } = require('node:events');
 
 const { pool, checkDatabaseConnection } = require('../src/config/database');
+const app = require('../src/app');
 const { initializeDatabase } = require('../src/config/init-db');
 const { attachTags } = require('../src/utils/notes');
 
@@ -20,6 +22,8 @@ test('MySQL schema, transactions, indexes and relationship integrity', async (t)
   const prefix = `IT${suffix}`;
   const createdNoteIds = [];
   const createdTagIds = [];
+  let httpServer = null;
+  let apiBaseUrl = '';
 
   async function createTag(label) {
     const name = `${prefix}-${label}`;
@@ -50,6 +54,11 @@ test('MySQL schema, transactions, indexes and relationship integrity', async (t)
 
   t.after(async () => {
     try {
+      if (httpServer?.listening) {
+        await new Promise((resolve, reject) => {
+          httpServer.close((error) => error ? reject(error) : resolve());
+        });
+      }
       if (createdNoteIds.length) {
         await pool.query('DELETE FROM notes WHERE id IN (?)', [createdNoteIds]);
       }
@@ -63,6 +72,23 @@ test('MySQL schema, transactions, indexes and relationship integrity', async (t)
 
   await initializeDatabase();
   await initializeDatabase();
+
+  httpServer = app.listen(0, '127.0.0.1');
+  await once(httpServer, 'listening');
+  const address = httpServer.address();
+  apiBaseUrl = `http://127.0.0.1:${address.port}`;
+
+  async function callApi(path, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    const init = { method: options.method || 'GET', headers };
+    if (options.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(options.body);
+    }
+    const response = await fetch(`${apiBaseUrl}${path}`, init);
+    const data = response.status === 204 ? null : await response.json();
+    return { status: response.status, data };
+  }
 
   await t.test('database is reachable and schema initialization is idempotent', async () => {
     assert.equal(await checkDatabaseConnection(), true);
@@ -225,5 +251,93 @@ test('MySQL schema, transactions, indexes and relationship integrity', async (t)
 
     const [[row]] = await pool.execute('SELECT id FROM tags WHERE id = ?', [tagId]);
     assert.ok(row);
+  });
+
+  await t.test('Express API validates requests and preserves transaction integrity', async () => {
+    const health = await callApi('/api/health');
+    assert.equal(health.status, 200);
+    assert.equal(health.data.database, 'connected');
+
+    const tagName = `${prefix}-Api`;
+    const createdTag = await callApi('/api/tags', {
+      method: 'POST',
+      body: { name: tagName, color: '#54C8D5' }
+    });
+    assert.equal(createdTag.status, 201);
+    const tagId = Number(createdTag.data.tag.id);
+    createdTagIds.push(tagId);
+
+    const duplicateTag = await callApi('/api/tags', {
+      method: 'POST',
+      body: { name: tagName, color: '#54C8D5' }
+    });
+    assert.equal(duplicateTag.status, 409);
+
+    const noteTitle = `${prefix} API note`;
+    const createdNote = await callApi('/api/notes', {
+      method: 'POST',
+      body: { title: noteTitle, content: 'Created through HTTP', tagIds: [tagId] }
+    });
+    assert.equal(createdNote.status, 201);
+    const noteId = Number(createdNote.data.note.id);
+    createdNoteIds.push(noteId);
+    assert.deepEqual(createdNote.data.note.tags.map((tag) => Number(tag.id)), [tagId]);
+
+    const invalidCreateTitle = `${prefix} rejected create`;
+    const invalidCreate = await callApi('/api/notes', {
+      method: 'POST',
+      body: { title: invalidCreateTitle, content: 'Must roll back', tagIds: [987654321] }
+    });
+    assert.equal(invalidCreate.status, 400);
+    const [[orphanCount]] = await pool.execute(
+      'SELECT COUNT(*) AS total FROM notes WHERE title = ?',
+      [invalidCreateTitle]
+    );
+    assert.equal(Number(orphanCount.total), 0);
+
+    const updatedTitle = `${prefix} updated API note`;
+    const updated = await callApi(`/api/notes/${noteId}`, {
+      method: 'PATCH',
+      body: { title: updatedTitle, content: 'Updated through HTTP', isPinned: true, tagIds: [tagId] }
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.data.note.title, updatedTitle);
+    assert.equal(updated.data.note.is_pinned, true);
+
+    const rejectedPatch = await callApi(`/api/notes/${noteId}`, {
+      method: 'PATCH',
+      body: { title: `${prefix} must not persist`, tagIds: [987654321] }
+    });
+    assert.equal(rejectedPatch.status, 400);
+    const unchanged = await callApi('/api/notes');
+    assert.equal(unchanged.data.notes.find((note) => Number(note.id) === noteId).title, updatedTitle);
+
+    const invalidPinnedFilter = await callApi('/api/notes?pinned=perhaps');
+    assert.equal(invalidPinnedFilter.status, 400);
+    const invalidTagFilter = await callApi('/api/notes?tagId=0');
+    assert.equal(invalidTagFilter.status, 400);
+    const malformedJson = await fetch(`${apiBaseUrl}/api/notes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid-json'
+    });
+    assert.equal(malformedJson.status, 400);
+
+    const tagDelete = await callApi(`/api/tags/${tagId}`, { method: 'DELETE' });
+    assert.equal(tagDelete.status, 204);
+    const notesAfterTagDelete = await callApi('/api/notes');
+    const preservedNote = notesAfterTagDelete.data.notes.find((note) => Number(note.id) === noteId);
+    assert.ok(preservedNote);
+    assert.deepEqual(preservedNote.tags, []);
+
+    const batchDelete = await callApi('/api/notes/batch-delete', {
+      method: 'POST',
+      body: { ids: [noteId] }
+    });
+    assert.equal(batchDelete.status, 200);
+    assert.equal(batchDelete.data.deletedCount, 1);
+
+    const missingDelete = await callApi('/api/notes/987654321', { method: 'DELETE' });
+    assert.equal(missingDelete.status, 404);
   });
 });
