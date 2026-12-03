@@ -1,22 +1,9 @@
 const express = require('express');
 const { pool } = require('../config/database');
 const { parseId, validateNote, validateNotePatch } = require('../utils/validation');
+const { attachTags } = require('../utils/notes');
 
 const router = express.Router();
-
-async function attachTags(rows) {
-  if (!rows.length) return [];
-  const ids = rows.map((row) => row.id);
-  const [tagRows] = await pool.query(
-    `SELECT nt.note_id, t.id, t.name, t.color
-     FROM note_tags nt JOIN tags t ON t.id = nt.tag_id
-     WHERE nt.note_id IN (?) ORDER BY t.name ASC`,
-    [ids]
-  );
-  const byNote = new Map(ids.map((id) => [id, []]));
-  for (const tag of tagRows) byNote.get(tag.note_id)?.push({ id: tag.id, name: tag.name, color: tag.color });
-  return rows.map((row) => ({ ...row, is_pinned: Boolean(row.is_pinned), tags: byNote.get(row.id) || [] }));
-}
 
 router.get('/', async (req, res, next) => {
   try {
@@ -73,14 +60,19 @@ router.post('/', async (req, res, next) => {
         [checked.value.tagIds.map((id) => [result.insertId, id])]
       );
     }
-    await connection.commit();
-    const [rows] = await pool.query(
+    const [rows] = await connection.query(
       'SELECT id, title, content, is_pinned, created_at, updated_at FROM notes WHERE id = ?',
       [result.insertId]
     );
-    res.status(201).json({ note: (await attachTags(rows))[0] });
+    const note = (await attachTags(rows, connection))[0];
+    await connection.commit();
+    res.status(201).json({ note });
   } catch (error) {
-    await connection.rollback();
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error('Failed to roll back note creation:', rollbackError.message);
+    }
     next(error);
   } finally { connection.release(); }
 });
@@ -110,7 +102,9 @@ router.patch('/:id', async (req, res, next) => {
   try {
     await connection.beginTransaction();
     const [existing] = await connection.execute('SELECT id FROM notes WHERE id = ? FOR UPDATE', [id]);
-    if (!existing.length) { await connection.rollback(); return res.status(404).json({ error: 'Note not found.' }); }
+    if (!existing.length) {
+      throw Object.assign(new Error('Note not found.'), { status: 404 });
+    }
     if (fields.length) {
       values.push(id);
       await connection.execute(`UPDATE notes SET ${fields.join(', ')} WHERE id = ?`, values);
@@ -127,14 +121,19 @@ router.patch('/:id', async (req, res, next) => {
         [tagIds.map((tagId) => [id, tagId])]
       );
     }
-    await connection.commit();
-    const [rows] = await pool.query(
+    const [rows] = await connection.query(
       'SELECT id, title, content, is_pinned, created_at, updated_at FROM notes WHERE id = ?',
       [id]
     );
-    res.json({ note: (await attachTags(rows))[0] });
+    const note = (await attachTags(rows, connection))[0];
+    await connection.commit();
+    res.json({ note });
   } catch (error) {
-    await connection.rollback();
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error('Failed to roll back note update:', rollbackError.message);
+    }
     next(error);
   } finally { connection.release(); }
 });
