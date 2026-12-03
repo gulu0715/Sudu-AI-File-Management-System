@@ -160,3 +160,8 @@ h1,h2,h3,p{margin-top:0}.welcome-row h1{font:700 clamp(27px,4vw,38px)/1.2 Manrop
     margin-top:28px;
   }
 }
+
+/* Keep list view as one full-width column on tablet and mobile. */
+.notes-grid.list-view{
+  grid-template-columns:minmax(0,1fr);
+}
