@@ -21,7 +21,6 @@ const deletingSelection = ref(false);
 const pendingNoteIds = ref([]);
 const pendingTagIds = ref([]);
 const openMenuNoteId = ref(null);
-const detailNote = ref(null);
 const tagManagerOpen = ref(false);
 const tagEditorOpen = ref(false);
 const editingTag = ref(null);
@@ -97,9 +96,6 @@ function syncNoteTagsWithTagList() {
       .filter(Boolean)
   }));
 
-  if (detailNote.value) {
-    detailNote.value = notes.value.find((note) => note.id === detailNote.value.id) || null;
-  }
 }
 async function loadNotes({ showLoading = false } = {}) {
   const currentRequest = ++notesLoadSequence;
@@ -111,9 +107,6 @@ async function loadNotes({ showLoading = false } = {}) {
     if (currentRequest !== notesLoadSequence) return false;
 
     notes.value = noteData.notes;
-    if (detailNote.value) {
-      detailNote.value = noteData.notes.find((note) => note.id === detailNote.value.id) || null;
-    }
     updateTagCountsFromNotes();
     return true;
   } catch (error) {
@@ -179,13 +172,11 @@ function highlightParts(value) {
   return parts.length ? parts : [{ text, match: false }];
 }
 function openNewNote() {
-  detailNote.value = null;
   noteDraft.value = { id: null, title: '', content: '', tagIds: [], isPinned: false };
   editorOpen.value = true;
 }
 function openEdit(note) {
   closeCardMenu();
-  detailNote.value = null;
   noteDraft.value = { id: note.id, title: note.title, content: note.content, tagIds: note.tags.map((tag) => tag.id), isPinned: note.is_pinned };
   editorOpen.value = true;
 }
@@ -241,7 +232,6 @@ async function deleteNote(note) {
 
   try {
     await request('/api/notes/' + note.id, { method: 'DELETE' });
-    if (detailNote.value?.id === note.id) detailNote.value = null;
     selectedIds.value = selectedIds.value.filter((id) => id !== note.id);
     if (!selectedIds.value.length) selectionMode.value = false;
     await loadNotes();
@@ -315,7 +305,7 @@ function handleCardClick(note) {
   closeCardMenu();
   if (suppressClick) { suppressClick = false; return; }
   if (selectionMode.value) toggleSelection(note);
-  else detailNote.value = note;
+  else openEdit(note);
 }
 function selectVisible() {
   const ids = visibleNotes.value.map((note) => note.id);
@@ -391,12 +381,11 @@ async function deleteTag(tag) {
 function formatDate(value) {
   if (!value) return '';
   const date = new Date(value);
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date);
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date);
 }
 function onKeydown(event) {
   if (event.key === 'Escape') {
     if (editorOpen.value) editorOpen.value = false;
-    else if (detailNote.value) detailNote.value = null;
     else if (tagEditorOpen.value) tagEditorOpen.value = false;
     else if (selectionMode.value) cancelSelection();
     else if (tagManagerOpen.value) tagManagerOpen.value = false;
@@ -493,7 +482,7 @@ onBeforeUnmount(() => {
           </div>
           <h3><template v-for="(part, index) in highlightParts(note.title)" :key="index"><mark v-if="part.match" class="search-highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></h3>
           <p class="note-excerpt"><template v-for="(part, index) in highlightParts(note.content || 'No additional text')" :key="index"><mark v-if="part.match" class="search-highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></p>
-          <div class="note-card-bottom"><div class="note-tags"><span v-for="tag in note.tags" :key="tag.id" class="mini-tag"><i :style="{ background: tag.color }"></i>{{ tag.name }}</span></div><span class="open-arrow">↗</span></div>
+          <div class="note-card-bottom"><div class="note-tags"><span v-for="tag in note.tags" :key="tag.id" class="mini-tag"><i :style="{ background: tag.color }"></i>{{ tag.name }}</span></div></div>
           <span v-if="selectionMode" class="selection-mark">{{ selectedIds.includes(note.id) ? '✓' : '' }}</span>
         </article>
       </div>
@@ -509,8 +498,6 @@ onBeforeUnmount(() => {
         <div class="modal-actions"><button class="subtle-button" @click="editorOpen = false">Cancel</button><button class="primary-button" :disabled="savingNote" :aria-busy="savingNote" @click="saveNote">{{ savingNote ? 'Saving...' : 'Save note' }} <span>↗</span></button></div>
       </section>
     </div>
-
-    <div v-if="detailNote" class="modal-backdrop" @click.self="detailNote = null"><section class="modal detail-modal"><div class="modal-head detail-modal-head"><button class="icon-button" @click="detailNote = null">×</button></div><div class="detail-meta">{{ detailNote.is_pinned ? '⌖ PINNED · ' : '' }}{{ formatDate(detailNote.updated_at) }}</div><h2><template v-for="(part, index) in highlightParts(detailNote.title)" :key="index"><mark v-if="part.match" class="search-highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></h2><p class="detail-content"><template v-for="(part, index) in highlightParts(detailNote.content || 'No additional text.')" :key="index"><mark v-if="part.match" class="search-highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></p><div class="note-tags detail-tags"><span v-for="tag in detailNote.tags" :key="tag.id" class="mini-tag"><i :style="{ background: tag.color }"></i>{{ tag.name }}</span></div><div class="modal-actions"><button class="danger-button" @click="deleteNote(detailNote)">Delete</button><span class="spacer"></span><button class="subtle-button" @click="togglePin(detailNote)">{{ detailNote.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="primary-button" @click="openEdit(detailNote)">Edit note</button></div></section></div>
 
     <div v-if="tagManagerOpen" class="modal-backdrop" @click.self="tagManagerOpen = false"><section class="modal tag-manager"><div class="modal-head"><div><h2>Manage tags</h2></div><button class="icon-button" @click="tagManagerOpen = false">×</button></div><div v-if="!tags.length" class="muted tag-empty">No tags yet. Create one to start organizing.</div><div v-for="tag in tags" :key="tag.id" class="managed-tag"><span class="tag-swatch" :style="{ background: tag.color }"></span><span class="managed-tag-name">{{ tag.name }}</span><span class="muted">{{ tag.note_count }} notes</span><button class="icon-button" @click="openTagEditor(tag)">✎</button><button class="icon-button danger-text" @click="deleteTag(tag)">×</button></div><div class="modal-actions"><button class="subtle-button" @click="tagManagerOpen = false">Done</button><button class="primary-button" @click="tagManagerOpen = false; openTagEditor()">＋ Create tag</button></div></section></div>
 
