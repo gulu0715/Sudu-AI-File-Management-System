@@ -28,6 +28,17 @@ A full-stack note and file-style content management application created for the 
 - `database/schema.sql` — SQL reference schema.
 - `.env.example` — local environment variable template.
 
+## Module documentation
+
+Each main project area has its own README with implementation details and commands:
+
+- [`client/README.md`](client/README.md) — frontend entry points, API connection, development, and build.
+- [`server/README.md`](server/README.md) — backend structure, environment variables, API routes, validation, and error responses.
+- [`server/test/README.md`](server/test/README.md) — fast unit tests and their coverage.
+- [`server/integration-tests/README.md`](server/integration-tests/README.md) — isolated MySQL and HTTP API integration tests.
+- [`database/README.md`](database/README.md) — table relationships, schema initialization, and integrity checks.
+- [`.github/README.md`](.github/README.md) — CI workflows, branch triggers, and production boundaries.
+
 ## Run locally
 
 ### Requirements
@@ -97,9 +108,9 @@ Run the automated server validation tests from the repository root:
 npm test
 ```
 
-The tests use Node.js's built-in test runner and cover ID parsing, note creation and partial-update validation, tag validation, and note-to-tag response mapping.
+The unit tests use Node.js's built-in test runner and cover ID parsing, note creation and partial-update validation, tag validation, and note-to-tag response mapping. MySQL-backed integration tests are maintained separately and require the isolated `aurora_notes_test` database.
 
-GitHub Actions runs the same test suite and the production frontend build on pushes to `main` and pull requests targeting `main`.
+GitHub Actions runs unit tests and the production frontend build on pushes to `main` and pull requests targeting `main`. A separate test-branch workflow runs the MySQL integration suite on `test/**` branches; see [`.github/README.md`](.github/README.md).
 
 ## Deployment
 
