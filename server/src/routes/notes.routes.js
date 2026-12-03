@@ -101,15 +101,22 @@ router.patch('/:id', async (req, res, next) => {
   const body = req.body || {};
   const fields = [];
   const values = [];
-  if (body.title !== undefined || body.content !== undefined || body.tagIds !== undefined) {
-    const checked = validateNote({
-      title: body.title === undefined ? (typeof body._currentTitle === 'string' ? body._currentTitle : '') : body.title,
-      content: body.content === undefined ? (typeof body._currentContent === 'string' ? body._currentContent : '') : body.content,
-      tagIds: body.tagIds === undefined ? [] : body.tagIds
-    });
-    if (checked.error) return res.status(400).json({ error: checked.error });
-    if (body.title !== undefined) { fields.push('title = ?'); values.push(checked.value.title); }
-    if (body.content !== undefined) { fields.push('content = ?'); values.push(checked.value.content); }
+  if (body.title !== undefined) {
+    if (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 120) {
+      return res.status(400).json({ error: 'Title is required and must be 120 characters or fewer.' });
+    }
+    fields.push('title = ?'); values.push(body.title.trim());
+  }
+  if (body.content !== undefined) {
+    if (typeof body.content !== 'string' || body.content.length > 20000) {
+      return res.status(400).json({ error: 'Content must be text and 20,000 characters or fewer.' });
+    }
+    fields.push('content = ?'); values.push(body.content);
+  }
+  if (body.tagIds !== undefined && (
+    !Array.isArray(body.tagIds) || body.tagIds.length > 30 || body.tagIds.some((tagId) => !parseId(tagId))
+  )) {
+    return res.status(400).json({ error: 'tagIds must be an array of valid tag IDs.' });
   }
   if (body.isPinned !== undefined) {
     if (typeof body.isPinned !== 'boolean') return res.status(400).json({ error: 'isPinned must be a boolean.' });
