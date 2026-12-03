@@ -1,6 +1,6 @@
 # Database
 
-Aurora Notes uses MySQL 8 and the `mysql2` promise client. The application schema contains three tables.
+Oskello uses MySQL 8 and the `mysql2` promise client. The application schema contains three tables.
 
 ## Actual production database
 
