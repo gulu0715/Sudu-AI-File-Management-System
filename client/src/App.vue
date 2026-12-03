@@ -23,7 +23,9 @@ const noteDraft = ref({ id: null, title: '', content: '', tagIds: [], isPinned: 
 const searchHistory = ref([]);
 let toastTimer;
 let pressTimer;
-let pressTarget = null;
+let pointerDown = false;
+let pointerStart = null;
+let dragSelecting = false;
 let suppressClick = false;
 
 const colors = ['#9B8CFF', '#54C8D5', '#F4A261', '#E879A8', '#83C995', '#E6C85C', '#7CA7F8'];
@@ -123,16 +125,55 @@ function toggleSelection(note) {
     ? selectedIds.value.filter((id) => id !== note.id)
     : [...selectedIds.value, note.id];
 }
-function startPress(note) {
+function startPress(note, event) {
+  if (event.button !== 0 || event.target.closest('button, a, input, textarea, select')) return;
+
+  pointerDown = true;
+  pointerStart = { x: event.clientX, y: event.clientY };
+  dragSelecting = false;
   clearTimeout(pressTimer);
-  pressTarget = note.id;
+
+  if (selectionMode.value) return;
+
   pressTimer = setTimeout(() => {
+    if (!pointerDown) return;
     selectionMode.value = true;
     suppressClick = true;
-    if (!selectedIds.value.includes(note.id)) selectedIds.value.push(note.id);
+    if (!selectedIds.value.includes(note.id)) {
+      selectedIds.value = [...selectedIds.value, note.id];
+    }
   }, 480);
 }
-function endPress() { clearTimeout(pressTimer); }
+function onPointerMove(event) {
+  if (!pointerDown || !pointerStart) return;
+  const distance = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
+  if (distance < 10) return;
+
+  clearTimeout(pressTimer);
+  if (selectionMode.value) {
+    dragSelecting = true;
+    suppressClick = true;
+  }
+}
+function dragSelect(note) {
+  if (!dragSelecting || !selectionMode.value || selectedIds.value.includes(note.id)) return;
+  selectedIds.value = [...selectedIds.value, note.id];
+}
+function finishPointer() {
+  if (!pointerDown) return;
+  pointerDown = false;
+  pointerStart = null;
+  dragSelecting = false;
+  clearTimeout(pressTimer);
+  if (suppressClick) window.setTimeout(() => { suppressClick = false; }, 0);
+}
+function cancelPointer() {
+  pointerDown = false;
+  pointerStart = null;
+  dragSelecting = false;
+  suppressClick = false;
+  clearTimeout(pressTimer);
+}
 function handleCardClick(note) {
   if (suppressClick) { suppressClick = false; return; }
   if (selectionMode.value) toggleSelection(note);
@@ -198,8 +239,21 @@ function onKeydown(event) {
     else if (tagManagerOpen.value) tagManagerOpen.value = false;
   }
 }
-onMounted(() => { loadData(); window.addEventListener('keydown', onKeydown); });
-onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); clearTimeout(toastTimer); clearTimeout(pressTimer); });
+onMounted(() => {
+  loadData();
+  window.addEventListener('keydown', onKeydown);
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  window.addEventListener('pointerup', finishPointer);
+  window.addEventListener('pointercancel', cancelPointer);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('pointermove', onPointerMove);
+  window.removeEventListener('pointerup', finishPointer);
+  window.removeEventListener('pointercancel', cancelPointer);
+  clearTimeout(toastTimer);
+  clearTimeout(pressTimer);
+});
 </script>
 
 <template>
@@ -259,7 +313,7 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); clearT
       <div v-else-if="!filteredNotes.length" class="empty-state"><span class="empty-icon">✧</span><h3>{{ search ? 'No matching notes' : 'A fresh page' }}</h3><p>{{ search ? 'Try another keyword or clear your search.' : 'Create your first note and let the ideas begin.' }}</p><button v-if="!search" class="primary-button" @click="openNewNote">Create a note <span>＋</span></button></div>
       <div v-else class="notes-grid" :class="{ 'list-view': viewMode === 'list' }">
         <article v-for="note in visibleNotes" :key="note.id" class="note-card" :class="{ pinned: note.is_pinned, selected: selectedIds.includes(note.id) }"
-          @click="handleCardClick(note)" @pointerdown="startPress(note)" @pointerup="endPress" @pointerleave="endPress" @pointercancel="endPress">
+          @click="handleCardClick(note)" @pointerdown="startPress(note, $event)" @pointerenter="dragSelect(note)">
           <div class="note-card-top"><span v-if="note.is_pinned" class="pin-label">⌖ PINNED</span><span v-else class="note-date">{{ formatDate(note.updated_at) }}</span>
             <div class="card-menu" @click.stop><button class="more-button" :aria-label="'Actions for ' + note.title" @click="note._menu = !note._menu">···</button>
               <div v-if="note._menu" class="menu-popover"><button @click="detailNote = note; note._menu = false">Open</button><button @click="openEdit(note); note._menu = false">Edit</button><button @click="togglePin(note); note._menu = false">{{ note.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="menu-danger" @click="deleteNote(note); note._menu = false">Delete</button></div>
