@@ -1,6 +1,6 @@
 # Frontend
 
-The `client/` directory contains the Aurora Notes browser application. It uses Vue 3, the Composition API, and Vite.
+The `client/` directory contains the Oskello browser application. It uses Vue 3, the Composition API, and Vite.
 
 ## Entry points
 
