@@ -1,6 +1,6 @@
-# Oskello
+# 四角星
 
-Oskello is a full-stack notes application built for the SuDu AI full-stack development pre-task. The project demonstrates a Vue frontend, an Express REST API, MySQL persistence, and a live cloud deployment.
+四角星 is a full-stack notes application built for the SuDu AI full-stack development pre-task. The project demonstrates a Vue frontend, an Express REST API, MySQL persistence, and a live cloud deployment.
 
 ## Live application
 
@@ -39,7 +39,7 @@ The production request flow is:
 Web browser
     |
     v
-Railway - Oskello App
+Railway - 四角星 App
   - Express serves the built Vue frontend
   - Express provides the REST API
     |
