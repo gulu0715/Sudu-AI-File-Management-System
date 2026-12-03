@@ -14,7 +14,7 @@ The main CI workflow does not connect to or modify the Railway MySQL production 
 
 `main` is the single source of truth for the production application. Normal feature, bug-fix, UI, and project-documentation changes belong in `main`.
 
-The Railway Oskello App service follows `main` and builds/deploys application changes from that branch. The separate Railway MySQL service stores the production notes, tags, and note/tag relationships. Test branches are not connected to the production deployment.
+The Railway 四角星 App service follows `main` and builds/deploys application changes from that branch. The separate Railway MySQL service stores the production notes, tags, and note/tag relationships. Test branches are not connected to the production deployment.
 
 ## Test-only branches
 
