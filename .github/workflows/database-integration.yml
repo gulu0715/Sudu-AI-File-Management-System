@@ -1,0 +1,53 @@
+name: Database integration tests
+
+on:
+  push:
+    branches:
+      - 'test/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - '.github/workflows/database-integration.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mysql-integration:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: testpassword
+          MYSQL_DATABASE: aurora_notes_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ptestpassword"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      CI_MYSQL_INTEGRATION: 'true'
+      MYSQLHOST: 127.0.0.1
+      MYSQLPORT: 3306
+      MYSQLUSER: root
+      MYSQLPASSWORD: testpassword
+      MYSQLDATABASE: aurora_notes_test
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run isolated MySQL integration tests
+        run: npm run test:integration --workspace server
+      - name: Run unit tests
+        run: npm test
+      - name: Build frontend
+        run: npm run build
