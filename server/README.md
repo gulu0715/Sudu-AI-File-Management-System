@@ -2,6 +2,12 @@
 
 The `server/` directory contains the Express 5 API, MySQL connection pool, request validation, and server startup code. The API uses CommonJS modules.
 
+## Hosted runtime
+
+The production backend runs as the Aurora Notes App service on Railway. It serves the built Vue frontend and provides the REST API from the same application origin. It connects to the separate Railway MySQL service using Railway-provided `MYSQL*` environment variables.
+
+The live backend does not depend on a MySQL server installed on the developer's computer. The browser also does not connect directly to MySQL; all database access is handled by the Express API.
+
 ## Structure
 
 - `src/server.js` loads environment variables, initializes the database schema, and starts the HTTP listener.
@@ -13,11 +19,13 @@ The `server/` directory contains the Express 5 API, MySQL connection pool, reque
 - `src/config/init-db.js` creates the three application tables when they do not exist.
 - `src/utils/validation.js` owns reusable ID, note, partial-update, and tag validation.
 - `src/utils/notes.js` maps database note rows and tag relationships into API response objects.
-- `test/` contains isolated unit tests. Additional MySQL/API regression scripts are kept on dedicated `test/*` branches rather than mixed into normal feature changes on `main`.
+- `test/` contains isolated unit tests. Additional MySQL/API regression scripts are kept on dedicated `test/*` branches rather than mixed into the normal application changes on `main`.
 
-## Run
+## Optional local reproduction
 
-Install dependencies at the repository root, configure `.env`, then run the server and its unit tests:
+The following commands are for someone who wants to run a separate local copy. They are not required to use the live Railway application.
+
+Install dependencies at the repository root, configure a separate database connection in `.env`, then run:
 
 ```bash
 npm run dev --workspace server
@@ -25,24 +33,24 @@ npm start --workspace server
 npm test --workspace server
 ```
 
-`npm run dev --workspace server` uses Node's watch mode. The combined development command `npm run dev` at the repository root starts the frontend and backend together.
+`npm run dev --workspace server` uses Node's watch mode. The combined development command `npm run dev` at the repository root starts the frontend and backend together. A local backend needs a reachable MySQL instance configured by the contributor; it must not be pointed at the production database for experimentation.
 
 ## Environment variables
 
-The database connection prefers Railway-style variables and falls back to local `DB_*` variables:
+The database connection reads Railway-style variables first and falls back to local `DB_*` variables for optional local reproduction.
 
-| Variable | Purpose | Local example |
-| --- | --- | --- |
-| `PORT` | Express listener port | `4000` |
-| `NODE_ENV` | Logging mode | `development` |
-| `MYSQLHOST` / `DB_HOST` | MySQL host | `127.0.0.1` |
-| `MYSQLPORT` / `DB_PORT` | MySQL port | `3306` |
-| `MYSQLUSER` / `DB_USER` | Database user | `aurora_app` |
-| `MYSQLPASSWORD` / `DB_PASSWORD` | Database password | Set privately in `.env` |
-| `MYSQLDATABASE` / `DB_NAME` | Database name | `aurora_notes` |
-| `DB_CONNECTION_LIMIT` | Connection pool size | `10` |
+| Variable | Purpose | Hosted deployment | Optional local example |
+| --- | --- | --- | --- |
+| `PORT` | Express listener port | Supplied/configured by Railway | `4000` |
+| `NODE_ENV` | Logging mode | `production` | `development` |
+| `MYSQLHOST` / `DB_HOST` | MySQL host | Railway MySQL service reference | `127.0.0.1` |
+| `MYSQLPORT` / `DB_PORT` | MySQL port | Railway MySQL service reference | `3306` |
+| `MYSQLUSER` / `DB_USER` | Database user | Railway MySQL service reference | Your local MySQL user |
+| `MYSQLPASSWORD` / `DB_PASSWORD` | Database password | Railway secret variable reference | Set privately in `.env` |
+| `MYSQLDATABASE` / `DB_NAME` | Database name | Railway MySQL service reference | `aurora_notes` |
+| `DB_CONNECTION_LIMIT` | Connection pool size | Optional/configured value | `10` |
 
-Never commit `.env` or production credentials.
+Never commit `.env`, database passwords, or production credentials.
 
 ## API routes
 
@@ -70,10 +78,10 @@ Never commit `.env` or production credentials.
 - Unexpected server failures return a generic `500` response rather than exposing internal error details.
 - SQL values use parameterized queries. Note creation and note updates use database transactions for their note/tag relationship changes.
 
-## Important product limitation
+## Assignment limitations
 
-This assignment build has no authentication, authorization, or per-user data separation. Every visitor to the deployed instance can access and modify the same notes and tags. It is a shared demonstration workspace, not a private multi-user notes service.
+This implementation has no authentication, authorization, or per-user data separation. Every visitor to the deployed instance can access and modify the same notes and tags. It is a shared pre-task demonstration workspace, not a private multi-user notes service.
 
 ## Testing boundary
 
-The production `main` branch keeps the normal unit tests and build checks. Broader MySQL/API regression scripts are developed and executed on dedicated `test/*` branches using a disposable MySQL database. Do not run destructive integration tests against a production database.
+The production `main` branch keeps the normal unit tests and build checks. Broader MySQL/API regression scripts are executed on dedicated `test/*` branches using a disposable MySQL 8.4 service container in GitHub Actions. That temporary database is independent of Railway production and does not run on the developer's computer. Never point destructive integration tests at the production database.

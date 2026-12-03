@@ -1,13 +1,19 @@
 # Database
 
-Aurora Notes uses MySQL 8 and the `mysql2` promise client. The current schema is intentionally small and contains three application tables.
+Aurora Notes uses MySQL 8 and the `mysql2` promise client. The application schema contains three tables.
+
+## Actual production database
+
+The live application uses the MySQL service hosted on Railway. The Railway application service connects to it through Railway-provided `MYSQL*` environment variables.
+
+A local MySQL installation is **not** used by the live deployment and is not required to open or use the hosted demo. The browser sends requests to the Express API; the backend alone accesses the database.
 
 ## Schema files
 
-- `schema.sql` is the human-readable SQL reference for a fresh database.
-- `../server/src/config/init-db.js` is the runtime schema initializer. It uses `CREATE TABLE IF NOT EXISTS` when the backend starts.
+- `schema.sql` is the human-readable SQL reference for the application schema.
+- `../server/src/config/init-db.js` is the runtime schema initializer. When the backend starts, it runs `CREATE TABLE IF NOT EXISTS` for the application tables.
 
-Keep both definitions aligned whenever the schema changes.
+Keep both definitions aligned whenever the schema changes. The SQL reference file does not mean the production database is hosted locally or manually started on the developer's computer.
 
 ## Tables
 
@@ -19,14 +25,20 @@ Keep both definitions aligned whenever the schema changes.
 
 `note_tags` uses `ON DELETE CASCADE` for both parent relationships. Deleting a note or tag removes only the relevant junction rows; deleting a tag does not delete its notes.
 
-## Local setup
+## Initialization and sample data
 
-Create a local database named `aurora_notes`, configure the connection values in the repository `.env` file, and start the backend. The server creates missing tables automatically. No demo records are inserted at startup.
+The backend initializes missing tables when the Railway application service starts. It does not automatically insert sample notes or tags. The live database is managed through the Railway service; the application reads its connection settings from the Railway environment.
 
-## Integrity checks
+## Optional local reproduction
 
-Broader MySQL regression checks are maintained on dedicated `test/*` branches. They use a disposable database named `aurora_notes_test` to check schema initialization, unique constraints, foreign keys, cascade rules, and transactional rollback. They must never run against production.
+Someone reproducing the project independently can create a separate MySQL database, configure local `DB_*` values in `.env`, and start the backend. This is an optional development setup only. It is separate from the deployed application and must never use production credentials for experimentation.
+
+## Automated integrity checks
+
+Broader MySQL regression checks run on dedicated `test/*` branches through GitHub Actions. Each run starts a disposable MySQL 8.4 service container and uses the `aurora_notes_test` database name with an explicit safety flag. The container is created for that CI run and is discarded afterwards.
+
+The test database is neither local to the developer's computer nor connected to Railway production. Integration tests must never target the live database.
 
 ## Scope and limitations
 
-The schema has no users, ownership columns, or row-level tenant boundaries because this assignment version is a shared workspace. Authentication and per-user data isolation would require a deliberate schema and API design change.
+The schema has no users, ownership columns, or row-level tenant boundaries because this pre-task version is a shared workspace. Authentication and per-user data isolation would require a separate product-scope and schema change.

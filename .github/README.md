@@ -1,20 +1,35 @@
-# GitHub Actions
+# GitHub Actions and deployment
 
-This directory contains the project's automated quality checks.
+This directory contains the project's automated quality checks and documents how source control relates to the hosted deployment.
 
-## Workflows
+## Main-branch workflow
 
 | Workflow | Trigger | Checks |
 | --- | --- | --- |
-| `workflows/ci.yml` | Push to `main`; pull request targeting `main` | Install dependencies, run unit tests, build the Vue frontend |
-| Database integration workflow (on test branches) | Push to a dedicated `test/**` branch | Start a temporary MySQL 8.4 service, run isolated database/API regression tests, run unit tests, build frontend |
+| `workflows/ci.yml` | Push to `main`; pull request targeting `main` | Install dependencies, run server unit tests, and build the Vue frontend |
 
-## Branch and deployment boundary
+The main CI workflow does not connect to or modify the Railway MySQL production database.
 
-`main` is the only production application branch. Normal feature and UI changes belong directly in `main`; Railway follows `main`.
+## Production branch and Railway
 
-Dedicated `test/**` branches are only for test scripts and test-only workflows. They are not used to hold normal application feature changes and are not connected to the production Railway service. Test-branch changes are not merged wholesale into `main`.
+`main` is the single source of truth for the production application. Normal feature, bug-fix, UI, and project-documentation changes belong in `main`.
 
-## Test database isolation
+The Railway Aurora Notes App service follows `main` and builds/deploys application changes from that branch. The separate Railway MySQL service stores the production notes, tags, and note/tag relationships. Test branches are not connected to the production deployment.
 
-Test-branch database workflows use a temporary MySQL 8.4 service container and the database name `aurora_notes_test`. Integration test code checks that database name and the `CI_MYSQL_INTEGRATION=true` flag before it performs any database work. Production credentials must never be used by a test workflow.
+## Test-only branches
+
+Dedicated `test/*` branches are used for additional test scripts and test-only workflows, such as MySQL integration tests and HTTP API regression tests. New test branches must be created from the latest `main` and should contain only test code or test workflow configuration.
+
+Some older test branches were created before the branch rule was clarified and may contain historical application or documentation changes. They are not authoritative application branches and must not be merged wholesale into `main`. Do not use them as the base for new application work.
+
+## Temporary database isolation
+
+The database integration workflow on test branches starts a temporary MySQL 8.4 service container in GitHub Actions. It uses the isolated database name `aurora_notes_test` and requires `CI_MYSQL_INTEGRATION=true` before running destructive database tests.
+
+This temporary CI database:
+- exists only during the relevant GitHub Actions run;
+- is separate from Railway's production MySQL service;
+- is not installed or run on the developer's computer; and
+- is discarded after the test job completes.
+
+Never put Railway production credentials in GitHub Actions test variables or point integration tests at the live database.

@@ -1,84 +1,103 @@
 # Aurora Notes
 
-A full-stack note and file-style content management application created for the SuDu AI pre-interview assignment.
+Aurora Notes is a full-stack notes application built for the SuDu AI full-stack development pre-task. The project demonstrates a Vue frontend, an Express REST API, MySQL persistence, and a live cloud deployment.
+
+## Live application
+
+**Live demo:** https://aurora-notes-app-production.up.railway.app  
+**Source code:** https://github.com/gulu0715/Sudu-AI-File-Management-System
+
+The live demo is hosted online. The running application uses Railway for both the application service and the MySQL database; a local MySQL installation is not required to open or use the demo.
+
+## Project scope
+
+The implementation focuses on the notes workflows and supporting features in the pre-task:
+
+- Create, view, edit, and delete notes.
+- Create, rename, recolor, filter, and delete custom tags.
+- Assign multiple tags to a note.
+- Pin and unpin notes; pinned notes appear first.
+- Search note titles and content.
+- Switch between grid and list layouts.
+- Choose page sizes of 2, 4, 6, 8, 10, 12, or `无` to display all matching notes without pagination.
+- Select multiple notes with a long press, extend selection by dragging across cards, and delete selected notes in one action.
+- Responsive layout for desktop and mobile screens.
 
 ## Technology
 
 - **Frontend:** Vue 3, Vite, JavaScript (ES modules)
 - **Backend:** Node.js, Express 5, JavaScript (CommonJS)
 - **Database:** MySQL 8, mysql2
-- **Deployment:** Railway
+- **Hosting and deployment:** Railway
+- **Source control and CI:** GitHub, GitHub Actions
 
-## Features
+## Hosted architecture
 
-- Create, view, edit, and delete notes.
-- Create, rename, recolor, filter, and delete custom tags.
-- Assign multiple tags to one note.
-- Pin and unpin notes; pinned notes are sorted first.
-- Search note titles and content.
-- Switch between grid and list layouts.
-- Choose page sizes of 2, 4, 6, 8, 10, 12, or `无` (show all matching notes without pagination).
-- Select multiple notes with a long press, extend the selection by dragging across cards, and delete selected notes in one action.
-- Responsive layout for desktop and mobile screens.
+The production request flow is:
+
+```text
+Web browser
+    |
+    v
+Railway - Aurora Notes App
+  - Express serves the built Vue frontend
+  - Express provides the REST API
+    |
+    v
+Railway - MySQL
+  - notes
+  - tags
+  - note_tags
+```
+
+The browser communicates with the application API. It does not connect directly to MySQL. Database connection values are supplied to the Railway application service through Railway environment variables; production credentials are not stored in this repository.
 
 ## Repository structure
 
 - `client/` — Vue application and Vite configuration.
-- `server/` — Express API, database connection, route handlers, and validation tests.
-- `database/schema.sql` — SQL reference schema.
-- `.env.example` — local environment variable template.
+- `server/` — Express API, database connection, route handlers, validation, and unit tests.
+- `database/schema.sql` — SQL reference schema for the three application tables.
+- `.github/workflows/ci.yml` — main-branch quality checks.
+- `.env.example` — template for optional local reproduction; it is not used by the hosted Railway deployment.
 
 ## Module documentation
 
-- [Frontend](client/README.md) — Vue application structure, data refresh behaviour, fixed header, and note display options.
-- [Backend API](server/README.md) — Express routes, environment variables, validation, and error handling.
-- [Unit tests](server/test/README.md) — local test commands and unit-test coverage.
-- [Database](database/README.md) — schema, table relationships, and initialization.
-- [GitHub Actions](.github/README.md) — main-branch CI and the separate test-branch workflow.
+- [Frontend](client/README.md) — Vue structure, API data flow, independent section refresh, fixed header, and note display options.
+- [Backend API](server/README.md) — Express routes, runtime configuration, validation, and error handling.
+- [Unit tests](server/test/README.md) — test commands and unit-test coverage.
+- [Database](database/README.md) — Railway database usage, schema, relationships, and initialization.
+- [GitHub Actions](.github/README.md) — CI checks, test-branch isolation, and deployment boundaries.
 
-## Run locally
+## Production deployment and database
 
-### Requirements
+The production application is deployed from `main` to Railway. The Railway application service serves the built Vue frontend and the Express API. It connects to the separate Railway MySQL service using Railway-provided `MYSQL*` variables.
 
-- Node.js 22.12 or newer.
-- npm.
-- MySQL 8.x.
+When the backend starts, it runs `CREATE TABLE IF NOT EXISTS` for `notes`, `tags`, and `note_tags`. This initializes missing tables; it does not insert sample notes or tags. The SQL in `database/schema.sql` documents the same structure.
 
-### Setup
+**The live project workflow uses the hosted Railway database.** The optional local instructions below are only for someone who independently wants to reproduce the project on their own machine; they do not describe the deployed environment or the database used by the live demo.
 
-1. Clone this repository and open its root folder.
+## Optional local reproduction
+
+A separate local setup is possible for contributors who want to run their own copy. It requires Node.js 22.12 or newer, npm, and a separately configured MySQL 8.x instance.
+
+1. Clone the repository and open its root folder.
 2. Copy `.env.example` to `.env`.
    - PowerShell: `Copy-Item .env.example .env`
    - macOS/Linux: `cp .env.example .env`
-3. Set the MySQL connection values in `.env`. The default database name is `aurora_notes`; create that database and use a MySQL account with permission to create and modify tables.
+3. Configure the `DB_*` values for that contributor's own MySQL database. Do not put Railway production credentials in a local file or share them.
 4. Install dependencies from the repository root:
 
    ```bash
    npm install
    ```
 
-5. Start the frontend and API together:
+5. Start the frontend and backend together:
 
    ```bash
    npm run dev
    ```
 
-The Vite development server runs on port 5173 and proxies `/api` requests to Express on port 4000.
-
-### Production build
-
-Build the Vue frontend and start the Express server:
-
-```bash
-npm run build
-npm start
-```
-
-When `client/dist` exists, Express serves the built frontend and the API from the same origin.
-
-## Database initialization
-
-The server runs `CREATE TABLE IF NOT EXISTS` statements at startup for the `notes`, `tags`, and `note_tags` tables. No sample records are inserted automatically. The SQL file in `database/schema.sql` documents the same table structure and can also be used for manual setup.
+The Vite development server runs on port 5173 and proxies `/api` requests to the local Express server on port 4000. This optional setup is separate from the online Railway deployment.
 
 ## API overview
 
@@ -95,53 +114,49 @@ The server runs `CREATE TABLE IF NOT EXISTS` statements at startup for the `note
 | PATCH | `/api/tags/:id` | Rename or recolor a tag |
 | DELETE | `/api/tags/:id` | Delete a tag without deleting its notes |
 
-Write requests are validated on the server. SQL values are passed through parameterized queries, and note/tag assignments are protected by database foreign keys and transactions.
+Write requests are validated by the server. SQL values use parameterized queries, and note/tag assignments are protected by foreign keys and database transactions.
 
-## Tests
+## Tests and continuous integration
 
-Run the automated server validation tests from the repository root:
+Run the main-branch unit tests from the repository root:
 
 ```bash
 npm test
 ```
 
-The tests use Node.js's built-in test runner and cover ID parsing, note creation and partial-update validation, tag validation, and note-to-tag response mapping. Additional MySQL/API regression scripts are maintained on dedicated `test/*` branches and are kept separate from production application changes.
+The unit tests use Node.js's built-in test runner and do not require a MySQL server. The main-branch GitHub Actions workflow installs dependencies, runs `npm test`, and builds the Vue frontend on pushes to `main` and pull requests targeting `main`.
 
-GitHub Actions runs the same test suite and the production frontend build on pushes to `main` and pull requests targeting `main`.
+Additional MySQL and HTTP API regression scripts are run on dedicated test branches in GitHub Actions. Those workflows start a disposable MySQL 8.4 service container for the test run. That container is isolated from both the Railway production database and the developer's computer; it is not the database used by the live app.
 
-## Deployment
+## Security and assignment limitations
 
-The production application is deployed on Railway. The app service reads Railway's `MYSQL*` environment variables through service variable references. Do not commit production credentials or local `.env` files.
-
-## Security and demo limitations
-
-This assignment version does **not** include user accounts, authentication, or per-user data separation. All visitors to the same deployed instance share the same notes and tags, and the public API permits data changes. Do not enter passwords, personal information, or other sensitive content. A production multi-user product would need authentication, authorization, and per-user data isolation.
+This pre-task implementation does not include user accounts, authentication, authorization, or per-user data separation. Visitors to the same live instance share the same notes and tags, and the public API allows changes. It is a shared demonstration workspace, not a private multi-user notes service. Do not enter passwords, personal information, or other sensitive content.
 
 ## AI-assisted development record
 
-The following entries summarize actual AI-assisted development tasks and the changes reviewed or made during implementation. They are summaries of the prompts and work, not invented benchmark results.
+The following entries summarize representative AI-assisted tasks, the suggestions considered, the implementation work, and how the result was checked. They describe the development process rather than claiming that AI produced the whole project.
 
 ### 1. Notes and tags API
 
-- **Prompt summary:** Build a notes CRUD API with Express and MySQL, including tags, pin state, and server-side validation.
-- **AI suggestion:** Use separate Express route modules, parameterized SQL, and a junction table for the many-to-many note/tag relationship.
-- **Changes reviewed or made:** Kept note and tag routes separate; used transactions when creating or updating note/tag links; added checks that referenced tag IDs exist; supported partial note updates.
-- **Verification:** The deployed application was manually exercised for note creation, editing, deletion, tag operations, and pin/unpin. Automated input-validation tests have also been added for repeatable checks.
+- **Prompt summary:** Implement note and tag CRUD endpoints using Express and MySQL, including pin state and tag assignment.
+- **AI suggestion considered:** Separate note and tag route modules, use a junction table for the many-to-many relationship, and validate input on the server.
+- **Implementation:** The API uses separate route modules, parameterized SQL, validation helpers, and transactions when note/tag relationships are changed.
+- **Verification:** Note and tag workflows were exercised through the deployed application; server-side validation is covered by automated unit tests.
 
 ### 2. Vue application interactions
 
-- **Prompt summary:** Implement the approved Vue 3 notes interface and connect its note, tag, search, pin, view, and selection actions to the API.
-- **AI suggestion:** Use Vue Composition API state and computed filtering, with reusable request handling for the REST endpoints.
-- **Changes reviewed or made:** Kept the approved visual design separate from API behavior; implemented CRUD actions, tag assignment, pagination, and batch deletion; completed the long-press and drag-across selection interaction.
-- **Verification:** The user confirmed that CRUD, tag operations, long-press selection, drag selection, batch deletion, editing, and list refresh all work. The frontend now refreshes notes and tags independently.
+- **Prompt summary:** Connect the Vue notes interface to the REST API and support search, tags, pinning, grid/list views, and multi-selection.
+- **AI suggestion considered:** Keep UI state in Vue, use computed filtering, and centralize API request handling.
+- **Implementation:** The frontend includes note and tag management, long-press and drag selection, batch deletion, independent note/tag refresh paths, a viewport-fixed top bar, and an option to display all filtered notes.
+- **Verification:** The core CRUD, tag, pin, selection, batch-delete, editing, and refresh workflows were manually checked in the live application. Browser-based E2E automation is not yet part of the main CI workflow.
 
-### 3. Railway deployment and database startup
+### 3. Railway deployment and database initialization
 
-- **Prompt summary:** Deploy the Vue/Express application with MySQL on Railway without hardcoding production credentials.
-- **AI suggestion:** Build the Vue assets during deployment, serve them from Express, and read the database connection from service-provided environment variables.
-- **Changes reviewed or made:** Configured the app to use Railway's MySQL variable references and initialize missing tables on server startup.
-- **Verification:** Railway reported the application and MySQL services online, and the public application was manually tested.
+- **Prompt summary:** Deploy the Vue/Express app with an online MySQL database without committing production credentials.
+- **AI suggestion considered:** Build the Vue assets and serve them through Express, while reading database settings from the hosting environment.
+- **Implementation:** Railway hosts the application and MySQL as separate services. The backend reads Railway-provided database variables and initializes missing tables at startup.
+- **Verification:** The Railway production deployment was checked against the latest `main` commit, and the application and database services were reported online.
 
 ## Current status
 
-The user-confirmed note and tag workflows are working. The frontend uses independent note/tag refresh paths, a viewport-fixed top action bar, and an optional unpaginated notes view. Visual refinement remains a separate follow-up task.
+The requested notes workflows are implemented and the live application is deployed. The current remaining work is a final visual review and, optionally, browser-based regression automation. Authentication, multi-user data isolation, and other commercial-product features are outside the current pre-task scope.
