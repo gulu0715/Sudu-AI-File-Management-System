@@ -97,7 +97,7 @@ Run the automated server validation tests from the repository root:
 npm test
 ```
 
-The tests use Node.js's built-in test runner and cover ID parsing, note validation, tag assignment input, tag names, and tag colors.
+The tests use Node.js's built-in test runner and cover ID parsing, note creation and partial-update validation, tag validation, and note-to-tag response mapping.
 
 GitHub Actions runs the same test suite and the production frontend build on pushes to `main` and pull requests targeting `main`.
 
