@@ -33,6 +33,8 @@ test('validateNote rejects missing titles, oversized content, and invalid tag ID
   assert.ok(validateNote({ title: '   ' }).error);
   assert.ok(validateNote({ title: 'x'.repeat(121) }).error);
   assert.ok(validateNote({ title: 'Valid', content: 'x'.repeat(20001) }).error);
+  assert.ok(validateNote({ title: 'Valid', content: 123 }).error);
+  assert.ok(validateNote({ title: 'Valid', content: null }).error);
   assert.ok(validateNote({ title: 'Valid', tagIds: [1, 'invalid'] }).error);
   assert.ok(validateNote({ title: 'Valid', tagIds: Array(31).fill(1) }).error);
 });
@@ -48,4 +50,8 @@ test('validateTag rejects invalid names and colors', () => {
   assert.ok(validateTag({ name: 'x'.repeat(25) }).error);
   assert.ok(validateTag({ name: 'Work', color: 'red' }).error);
   assert.ok(validateTag({ name: 'Work', color: '#12345' }).error);
+  assert.ok(validateTag({ name: 'Work', color: 123 }).error);
+  assert.deepEqual(validateTag({ name: 'Work' }), {
+    value: { name: 'Work', color: '#9B8CFF' }
+  });
 });
