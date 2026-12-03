@@ -16,6 +16,9 @@ function validateNote(body) {
   const content = typeof source.content === 'string' ? source.content : '';
   const tagIds = source.tagIds === undefined ? [] : source.tagIds;
 
+  if (source.content !== undefined && typeof source.content !== 'string') {
+    return { error: 'Content must be text.' };
+  }
   if (!title || title.length > MAX_TITLE_LENGTH) {
     return { error: `Title is required and must be ${MAX_TITLE_LENGTH} characters or fewer.` };
   }
@@ -42,12 +45,12 @@ function validateNote(body) {
 function validateTag(body) {
   const source = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
   const name = typeof source.name === 'string' ? source.name.trim() : '';
-  const color = typeof source.color === 'string' ? source.color : '#9B8CFF';
+  const color = source.color === undefined ? '#9B8CFF' : source.color;
 
   if (!name || name.length > MAX_TAG_NAME_LENGTH) {
     return { error: `Tag name is required and must be ${MAX_TAG_NAME_LENGTH} characters or fewer.` };
   }
-  if (!/^#[0-9a-fA-F]{6}$/.test(color)) {
+  if (typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color)) {
     return { error: 'Tag color must be a six-digit hex color.' };
   }
 
