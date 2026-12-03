@@ -48,3 +48,67 @@ h1,h2,h3,p{margin-top:0}.welcome-row h1{font:700 clamp(27px,4vw,38px)/1.2 Manrop
 @media(max-width:850px){.notes-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.welcome-orb{margin-right:4%}}
 @media(max-width:560px){.app-shell{padding:calc(58px + env(safe-area-inset-top,0px)) 13px 15px}.topbar-fixed{padding:calc(8px + env(safe-area-inset-top,0px)) 13px 8px}.welcome-row{margin:43px 0 24px}.welcome-orb{width:53px;height:53px;margin-right:2%;font-size:22px}.welcome-row h1{font-size:27px}.toolbar-panel{padding:14px 12px}.notes-section{margin-top:26px}.notes-heading{align-items:flex-start;flex-direction:column}.view-controls{width:100%;justify-content:flex-end}.notes-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.note-card{min-height:178px;padding:11px 10px}.note-card h3{font-size:12px}.note-excerpt{font-size:9px;-webkit-line-clamp:4}.note-card-bottom{margin-top:10px}.mini-tag{font-size:7px;padding:3px 5px}.list-view .note-card{grid-template-columns:minmax(0,1fr) auto;gap:7px}.list-view .note-card-top{grid-column:1;grid-row:1}.list-view .note-card h3{grid-column:1;grid-row:2}.list-view .note-excerpt{grid-column:1;grid-row:3}.list-view .note-card-bottom{grid-column:2;grid-row:1/4;align-items:flex-end;flex-direction:column}.list-view .note-card-top .card-menu{right:0;top:-3px}.footer{margin-top:30px}.modal{padding:18px}.modal-actions{flex-wrap:wrap}}
 @media(max-width:360px){.notes-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.note-card{padding:9px 8px}.note-card h3{font-size:11px}.tag-row{gap:5px}.filter-chip,.tag-chip,.add-tag-chip{padding:5px 7px;font-size:9px}}
+
+
+/* Final UI pass: make tags the single filter system and improve reading contrast. */
+.topbar-fixed{box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.tag-row{gap:8px}
+.tag-row .tag-chip{
+  --tag-color:#a99cff;
+  min-height:32px;
+  padding:6px 10px;
+  border-color:rgba(174,185,226,.14);
+  background:rgba(8,14,32,.5);
+  color:#c0c9e2;
+  font-size:10px;
+  transition:border-color .16s,background .16s,color .16s,transform .16s;
+}
+.tag-row .tag-chip:hover{
+  border-color:color-mix(in srgb,var(--tag-color) 48%,transparent);
+  background:color-mix(in srgb,var(--tag-color) 10%,rgba(8,14,32,.82));
+}
+.tag-row .tag-chip.active{
+  border-color:color-mix(in srgb,var(--tag-color) 66%,transparent);
+  background:color-mix(in srgb,var(--tag-color) 18%,rgba(8,14,32,.86));
+  color:#f0edff;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tag-color) 13%,transparent);
+}
+.tag-row .tag-dot{width:7px;height:7px;flex:none;border-radius:50%;box-shadow:0 0 8px color-mix(in srgb,var(--tag-color) 40%,transparent)}
+.tag-row .pin-filter{--tag-color:#b7a8ff}
+.tag-row .pin-mark{color:var(--tag-color);font-size:14px;line-height:1}
+.tag-row .tag-name{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.tag-row .tag-count{font-size:9px;color:#8996b8}
+.tag-row .tag-chip.active .tag-count{color:#d2caff}
+.tag-row .add-tag-chip{min-height:32px;padding:6px 10px}
+.pin-label{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:4px 7px;
+  border:1px solid rgba(169,156,255,.24);
+  border-radius:6px;
+  background:rgba(126,105,245,.12);
+  color:#c8beff;
+  font-size:8px;
+  font-weight:750;
+  letter-spacing:.85px;
+}
+.note-card.pinned{box-shadow:inset 0 2px 0 rgba(169,156,255,.62),0 8px 25px rgba(0,0,0,.08)}
+.note-card h3{font-size:14px}
+.note-excerpt{color:#a6b2ce;font-size:11px;line-height:1.7}
+
+@media(max-width:560px){
+  .tag-row{
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    overscroll-behavior-x:contain;
+    scrollbar-width:none;
+    padding:2px 1px 6px;
+    margin-bottom:-6px;
+  }
+  .tag-row::-webkit-scrollbar{display:none}
+  .tag-row>.tag-chip,.tag-row>.add-tag-chip{flex:none}
+  .tag-row .tag-name{max-width:110px}
+  .note-card h3{font-size:12px}
+  .note-excerpt{font-size:10px;line-height:1.6}
+}
