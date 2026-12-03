@@ -50,7 +50,7 @@ The frontend keeps note data and tag metadata on separate refresh paths:
 
 The top application bar uses a viewport-fixed wrapper, independent of document scrolling, so the New note action remains visible while the notes list moves underneath it. The main content reserves space for the fixed bar, including a mobile safe-area offset, to avoid covering the first content row.
 
-The note display-size selector offers 2, 4, 6, 8, 10, 12, and `All`. Selecting `无` disables client-side pagination and displays all notes matching the current search/tag filters in one continuous page scroll.
+The note display-size selector offers 2, 4, 6, 8, 10, 12, and `All`. Selecting `All` disables client-side pagination and displays all notes matching the current search/tag filters in one continuous page scroll.
 
 ## Current boundaries
 
