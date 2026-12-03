@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseId, validateNote, validateTag } = require('../src/utils/validation');
+const { parseId, validateNote, validateNotePatch, validateTag } = require('../src/utils/validation');
 
 test('parseId accepts positive safe integer IDs and digit strings', () => {
   assert.equal(parseId(7), 7);
@@ -37,6 +37,40 @@ test('validateNote rejects missing titles, oversized content, and invalid tag ID
   assert.ok(validateNote({ title: 'Valid', content: null }).error);
   assert.ok(validateNote({ title: 'Valid', tagIds: [1, 'invalid'] }).error);
   assert.ok(validateNote({ title: 'Valid', tagIds: Array(31).fill(1) }).error);
+});
+
+test('validateNotePatch validates and normalizes only the supplied fields', () => {
+  assert.deepEqual(validateNotePatch({
+    title: '  Updated title  ',
+    content: '',
+    tagIds: [3, '4', 3],
+    isPinned: false,
+    ignored: 'extra field'
+  }), {
+    value: {
+      title: 'Updated title',
+      content: '',
+      tagIds: [3, 4],
+      isPinned: false
+    }
+  });
+  assert.deepEqual(validateNotePatch({ isPinned: true }), {
+    value: { isPinned: true }
+  });
+});
+
+test('validateNotePatch rejects malformed and empty update requests', () => {
+  for (const body of [null, [], 'text', {}, { ignored: true }]) {
+    assert.ok(validateNotePatch(body).error);
+  }
+  assert.ok(validateNotePatch({ title: '   ' }).error);
+  assert.ok(validateNotePatch({ title: 'x'.repeat(121) }).error);
+  assert.ok(validateNotePatch({ content: 10 }).error);
+  assert.ok(validateNotePatch({ content: 'x'.repeat(20001) }).error);
+  assert.ok(validateNotePatch({ tagIds: null }).error);
+  assert.ok(validateNotePatch({ tagIds: [0] }).error);
+  assert.ok(validateNotePatch({ tagIds: Array(31).fill(1) }).error);
+  assert.ok(validateNotePatch({ isPinned: 'true' }).error);
 });
 
 test('validateTag trims names and normalizes hex colors', () => {
