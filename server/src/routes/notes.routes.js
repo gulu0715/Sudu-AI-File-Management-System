@@ -20,9 +20,15 @@ async function attachTags(rows) {
 
 router.get('/', async (req, res, next) => {
   try {
+    if (req.query.search !== undefined && typeof req.query.search !== 'string') {
+      return res.status(400).json({ error: 'search must be a single text value.' });
+    }
     const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
-    const tagId = req.query.tagId ? parseId(req.query.tagId) : null;
-    if (req.query.tagId && !tagId) return res.status(400).json({ error: 'Invalid tagId.' });
+    const tagId = req.query.tagId === undefined ? null : parseId(req.query.tagId);
+    if (req.query.tagId !== undefined && !tagId) return res.status(400).json({ error: 'Invalid tagId.' });
+    if (req.query.pinned !== undefined && req.query.pinned !== 'true' && req.query.pinned !== 'false') {
+      return res.status(400).json({ error: 'pinned must be true or false.' });
+    }
     const pinned = req.query.pinned === 'true' ? 1 : req.query.pinned === 'false' ? 0 : null;
     const conditions = [];
     const params = [];
@@ -82,7 +88,14 @@ router.post('/', async (req, res, next) => {
 router.patch('/:id', async (req, res, next) => {
   const id = parseId(req.params.id);
   if (!id) return res.status(400).json({ error: 'Invalid note ID.' });
-  const body = req.body || {};
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return res.status(400).json({ error: 'Request body must be a JSON object.' });
+  }
+  const supportedFields = ['title', 'content', 'tagIds', 'isPinned'];
+  if (!supportedFields.some((field) => Object.prototype.hasOwnProperty.call(body, field))) {
+    return res.status(400).json({ error: 'Provide at least one supported field to update.' });
+  }
   const fields = [];
   const values = [];
   if (body.title !== undefined) {
