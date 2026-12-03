@@ -1,45 +1,296 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 
-const apiStatus = ref('Checking API…');
+const notes = ref([]);
+const tags = ref([]);
+const loading = ref(true);
+const errorMessage = ref('');
+const toast = ref('');
+const search = ref('');
+const activeTag = ref('all');
+const viewMode = ref('grid');
+const pageSize = ref(6);
+const page = ref(1);
+const selectedIds = ref([]);
+const selectionMode = ref(false);
+const editorOpen = ref(false);
+const detailNote = ref(null);
+const tagManagerOpen = ref(false);
+const tagEditorOpen = ref(false);
+const editingTag = ref(null);
+const tagDraft = ref({ name: '', color: '#9B8CFF' });
+const noteDraft = ref({ id: null, title: '', content: '', tagIds: [], isPinned: false });
+const searchHistory = ref([]);
+let toastTimer;
+let pressTimer;
+let pressTarget = null;
+let suppressClick = false;
 
-fetch('/api/health')
-  .then(async (response) => {
-    if (!response.ok) throw new Error('API unavailable');
-    const result = await response.json();
-    apiStatus.value = result.database === 'connected'
-      ? 'API and database connected'
-      : 'API online · database not connected';
-  })
-  .catch(() => {
-    apiStatus.value = 'Waiting for backend connection';
+const colors = ['#9B8CFF', '#54C8D5', '#F4A261', '#E879A8', '#83C995', '#E6C85C', '#7CA7F8'];
+const filteredNotes = computed(() => {
+  const query = search.value.trim().toLowerCase();
+  return notes.value.filter((note) => {
+    const matchesSearch = !query || note.title.toLowerCase().includes(query) || note.content.toLowerCase().includes(query);
+    const matchesTag = activeTag.value === 'all' || (activeTag.value === 'pinned'
+      ? note.is_pinned
+      : note.tags.some((tag) => tag.id === Number(activeTag.value)));
+    return matchesSearch && matchesTag;
   });
+});
+const pageCount = computed(() => Math.max(1, Math.ceil(filteredNotes.value.length / pageSize.value)));
+const visibleNotes = computed(() => filteredNotes.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value));
+const selectedVisible = computed(() => visibleNotes.value.length > 0 && visibleNotes.value.every((note) => selectedIds.value.includes(note.id)));
+
+watch([search, activeTag, pageSize], () => { page.value = 1; selectedIds.value = []; selectionMode.value = false; });
+watch(pageCount, (count) => { if (page.value > count) page.value = count; });
+
+function notify(message) {
+  toast.value = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.value = ''; }, 2600);
+}
+async function request(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || 'Something went wrong. Please try again.');
+  }
+  return response.status === 204 ? null : response.json();
+}
+async function loadData() {
+  loading.value = true;
+  errorMessage.value = '';
+  try {
+    const [noteData, tagData] = await Promise.all([request('/api/notes'), request('/api/tags')]);
+    notes.value = noteData.notes;
+    tags.value = tagData.tags;
+  } catch (error) {
+    errorMessage.value = error.message;
+  } finally { loading.value = false; }
+}
+function addSearchHistory() {
+  const value = search.value.trim();
+  if (value) searchHistory.value = [value, ...searchHistory.value.filter((item) => item !== value)].slice(0, 5);
+}
+function openNewNote() {
+  detailNote.value = null;
+  noteDraft.value = { id: null, title: '', content: '', tagIds: [], isPinned: false };
+  editorOpen.value = true;
+}
+function openEdit(note) {
+  detailNote.value = null;
+  noteDraft.value = { id: note.id, title: note.title, content: note.content, tagIds: note.tags.map((tag) => tag.id), isPinned: note.is_pinned };
+  editorOpen.value = true;
+}
+async function saveNote() {
+  const title = noteDraft.value.title.trim();
+  if (!title) return notify('Add a title before saving.');
+  try {
+    const payload = { title, content: noteDraft.value.content, tagIds: noteDraft.value.tagIds };
+    if (noteDraft.value.id) {
+      await request('/api/notes/' + noteDraft.value.id, { method: 'PATCH', body: JSON.stringify(payload) });
+      notify('Note updated');
+    } else {
+      await request('/api/notes', { method: 'POST', body: JSON.stringify(payload) });
+      notify('Note created');
+    }
+    editorOpen.value = false;
+    await loadData();
+  } catch (error) { notify(error.message); }
+}
+async function togglePin(note) {
+  try {
+    await request('/api/notes/' + note.id, { method: 'PATCH', body: JSON.stringify({ isPinned: !note.is_pinned }) });
+    await loadData();
+    notify(note.is_pinned ? 'Removed from Pinned' : 'Pinned note');
+  } catch (error) { notify(error.message); }
+}
+async function deleteNote(note) {
+  if (!confirm('Delete this note? This cannot be undone.')) return;
+  try {
+    await request('/api/notes/' + note.id, { method: 'DELETE' });
+    detailNote.value = null;
+    await loadData();
+    notify('Note deleted');
+  } catch (error) { notify(error.message); }
+}
+function toggleSelection(note) {
+  if (!selectionMode.value) return;
+  selectedIds.value = selectedIds.value.includes(note.id)
+    ? selectedIds.value.filter((id) => id !== note.id)
+    : [...selectedIds.value, note.id];
+}
+function startPress(note) {
+  clearTimeout(pressTimer);
+  pressTarget = note.id;
+  pressTimer = setTimeout(() => {
+    selectionMode.value = true;
+    suppressClick = true;
+    if (!selectedIds.value.includes(note.id)) selectedIds.value.push(note.id);
+  }, 480);
+}
+function endPress() { clearTimeout(pressTimer); }
+function handleCardClick(note) {
+  if (suppressClick) { suppressClick = false; return; }
+  if (selectionMode.value) toggleSelection(note);
+  else detailNote.value = note;
+}
+function selectVisible() {
+  const ids = visibleNotes.value.map((note) => note.id);
+  selectedIds.value = selectedVisible.value
+    ? selectedIds.value.filter((id) => !ids.includes(id))
+    : [...new Set([...selectedIds.value, ...ids])];
+  selectionMode.value = selectedIds.value.length > 0;
+}
+function cancelSelection() { selectedIds.value = []; selectionMode.value = false; }
+async function batchDelete() {
+  if (!selectedIds.value.length || !confirm('Delete ' + selectedIds.value.length + ' selected notes? This cannot be undone.')) return;
+  try {
+    const result = await request('/api/notes/batch-delete', { method: 'POST', body: JSON.stringify({ ids: selectedIds.value }) });
+    notify(result.deletedCount + ' notes deleted');
+    cancelSelection();
+    await loadData();
+  } catch (error) { notify(error.message); }
+}
+function openTagEditor(tag = null) {
+  editingTag.value = tag;
+  tagDraft.value = tag ? { name: tag.name, color: tag.color } : { name: '', color: colors[tags.value.length % colors.length] };
+  tagEditorOpen.value = true;
+}
+async function saveTag() {
+  const name = tagDraft.value.name.trim();
+  if (!name) return notify('Enter a tag name.');
+  try {
+    if (editingTag.value) {
+      await request('/api/tags/' + editingTag.value.id, { method: 'PATCH', body: JSON.stringify({ name, color: tagDraft.value.color }) });
+      notify('Tag updated');
+    } else {
+      await request('/api/tags', { method: 'POST', body: JSON.stringify({ name, color: tagDraft.value.color }) });
+      notify('Tag created');
+    }
+    tagEditorOpen.value = false;
+    await loadData();
+  } catch (error) { notify(error.message); }
+}
+async function deleteTag(tag) {
+  if (!confirm('Delete the tag "' + tag.name + '"? Notes will remain.')) return;
+  try {
+    await request('/api/tags/' + tag.id, { method: 'DELETE' });
+    if (activeTag.value === String(tag.id)) activeTag.value = 'all';
+    await loadData();
+    notify('Tag deleted');
+  } catch (error) { notify(error.message); }
+}
+function formatDate(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date);
+}
+function onKeydown(event) {
+  if (event.key === 'Escape') {
+    if (editorOpen.value) editorOpen.value = false;
+    else if (detailNote.value) detailNote.value = null;
+    else if (tagEditorOpen.value) tagEditorOpen.value = false;
+    else if (selectionMode.value) cancelSelection();
+    else if (tagManagerOpen.value) tagManagerOpen.value = false;
+  }
+}
+onMounted(() => { loadData(); window.addEventListener('keydown', onKeydown); });
+onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); clearTimeout(toastTimer); clearTimeout(pressTimer); });
 </script>
 
 <template>
   <main class="app-shell">
     <header class="topbar">
       <a class="brand" href="/" aria-label="Aurora Notes home">
-        <span class="brand-mark" aria-hidden="true">✦</span>
-        <span class="brand-copy">
-          <strong>Aurora Notes</strong>
-          <small>A LITTLE SPACE FOR BIG IDEAS</small>
-        </span>
+        <span class="brand-mark">✦</span>
+        <span class="brand-copy"><strong>Aurora Notes</strong><small>A LITTLE SPACE FOR BIG IDEAS</small></span>
       </a>
-      <span class="connection-status">
-        <span class="status-dot"></span>
-        {{ apiStatus }}
-      </span>
+      <button class="primary-button new-note-button" @click="openNewNote"><span>＋</span> New note</button>
     </header>
 
-    <section class="setup-card">
-      <span class="eyebrow">PROJECT INITIALIZED</span>
-      <h1>Aurora Notes</h1>
-      <p>
-        The Vue application shell is ready. The approved notes workspace,
-        tag management, REST API and persistent MySQL storage will be
-        connected in the next implementation blocks.
-      </p>
+    <section class="welcome-row">
+      <div><span class="eyebrow">YOUR PERSONAL WORKSPACE</span><h1>Thoughts, <span>in their place.</span></h1><p>Keep the little things that matter, all in one quiet space.</p></div>
+      <div class="welcome-orb" aria-hidden="true"><span>✧</span></div>
     </section>
+
+    <section class="toolbar-panel">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input v-model="search" @keydown.enter="addSearchHistory" placeholder="Search your notes..." aria-label="Search notes">
+        <button v-if="search" class="clear-search" @click="search = ''" aria-label="Clear search">×</button>
+      </div>
+      <div v-if="searchHistory.length && search" class="search-history">
+        <span>RECENT</span><button v-for="item in searchHistory" :key="item" @click="search = item">{{ item }}</button>
+      </div>
+      <div class="tag-heading"><span>YOUR TAGS</span><button class="text-button" @click="tagManagerOpen = true">Manage tags <span>↗</span></button></div>
+      <div class="tag-row">
+        <button class="filter-chip" :class="{ active: activeTag === 'all' }" @click="activeTag = 'all'">All notes <span>{{ notes.length }}</span></button>
+        <button class="filter-chip pinned-chip" :class="{ active: activeTag === 'pinned' }" @click="activeTag = 'pinned'"><span class="pin-symbol">⌖</span> Pinned <span>{{ notes.filter(n => n.is_pinned).length }}</span></button>
+        <button v-for="tag in tags" :key="tag.id" class="tag-chip" :class="{ active: activeTag === String(tag.id) }" @click="activeTag = String(tag.id)">
+          <i :style="{ background: tag.color }"></i>{{ tag.name }} <span>{{ tag.note_count }}</span>
+        </button>
+        <button class="add-tag-chip" @click="openTagEditor()">＋ Add tag</button>
+      </div>
+    </section>
+
+    <section class="notes-section">
+      <div class="notes-heading">
+        <div><span class="eyebrow">THE COLLECTION</span><h2>{{ activeTag === 'pinned' ? 'Pinned notes' : activeTag === 'all' ? 'Your notes' : (tags.find(t => String(t.id) === activeTag)?.name || 'Your notes') }} <span class="result-count">{{ filteredNotes.length }}</span></h2></div>
+        <div class="view-controls">
+          <template v-if="selectionMode">
+            <button class="subtle-button" @click="selectVisible">{{ selectedVisible ? 'Unselect visible' : 'Select visible' }}</button>
+            <span class="selected-count">{{ selectedIds.length }} selected</span>
+            <button class="danger-button" @click="batchDelete">Delete selected</button>
+            <button class="icon-button" @click="cancelSelection" aria-label="Cancel selection">×</button>
+          </template>
+          <template v-else>
+            <label class="page-size">Show <select v-model.number="pageSize"><option v-for="n in [2,4,6,8,10,12]" :key="n" :value="n">{{ n }}</option></select></label>
+            <div class="segmented"><button :class="{ active: viewMode === 'grid' }" @click="viewMode = 'grid'" aria-label="Grid view">▦</button><button :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'" aria-label="List view">☷</button></div>
+          </template>
+        </div>
+      </div>
+
+      <div v-if="loading" class="empty-state"><div class="loader"></div><h3>Gathering your notes</h3><p>Connecting to your workspace...</p></div>
+      <div v-else-if="errorMessage" class="empty-state"><span class="empty-icon">!</span><h3>Could not load your notes</h3><p>{{ errorMessage }}</p><button class="primary-button" @click="loadData">Try again</button></div>
+      <div v-else-if="!filteredNotes.length" class="empty-state"><span class="empty-icon">✧</span><h3>{{ search ? 'No matching notes' : 'A fresh page' }}</h3><p>{{ search ? 'Try another keyword or clear your search.' : 'Create your first note and let the ideas begin.' }}</p><button v-if="!search" class="primary-button" @click="openNewNote">Create a note <span>＋</span></button></div>
+      <div v-else class="notes-grid" :class="{ 'list-view': viewMode === 'list' }">
+        <article v-for="note in visibleNotes" :key="note.id" class="note-card" :class="{ pinned: note.is_pinned, selected: selectedIds.includes(note.id) }"
+          @click="handleCardClick(note)" @pointerdown="startPress(note)" @pointerup="endPress" @pointerleave="endPress" @pointercancel="endPress">
+          <div class="note-card-top"><span v-if="note.is_pinned" class="pin-label">⌖ PINNED</span><span v-else class="note-date">{{ formatDate(note.updated_at) }}</span>
+            <div class="card-menu" @click.stop><button class="more-button" :aria-label="'Actions for ' + note.title" @click="note._menu = !note._menu">···</button>
+              <div v-if="note._menu" class="menu-popover"><button @click="detailNote = note; note._menu = false">Open</button><button @click="openEdit(note); note._menu = false">Edit</button><button @click="togglePin(note); note._menu = false">{{ note.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="menu-danger" @click="deleteNote(note); note._menu = false">Delete</button></div>
+            </div>
+          </div>
+          <h3>{{ note.title }}</h3>
+          <p class="note-excerpt">{{ note.content || 'No additional text' }}</p>
+          <div class="note-card-bottom"><div class="note-tags"><span v-for="tag in note.tags" :key="tag.id" class="mini-tag"><i :style="{ background: tag.color }"></i>{{ tag.name }}</span></div><span class="open-arrow">↗</span></div>
+          <span v-if="selectionMode" class="selection-mark">{{ selectedIds.includes(note.id) ? '✓' : '' }}</span>
+        </article>
+      </div>
+      <div v-if="!loading && filteredNotes.length > pageSize" class="pagination"><button :disabled="page === 1" @click="page--">←</button><span>{{ page }} / {{ pageCount }}</span><button :disabled="page === pageCount" @click="page++">→</button></div>
+      <p class="gesture-hint" v-if="!loading && filteredNotes.length">Tip: press and hold a note to select multiple notes.</p>
+    </section>
+
+    <footer class="footer"><span>✦ A LITTLE SPACE FOR BIG IDEAS</span><span>Made for your thoughts.</span></footer>
+
+    <div v-if="editorOpen" class="modal-backdrop" @click.self="editorOpen = false">
+      <section class="modal note-editor"><div class="modal-head"><div><span class="eyebrow">{{ noteDraft.id ? 'REFINE YOUR THOUGHT' : 'CAPTURE A THOUGHT' }}</span><h2>{{ noteDraft.id ? 'Edit note' : 'New note' }}</h2></div><button class="icon-button" @click="editorOpen = false">×</button></div>
+        <label class="field-label">TITLE<input v-model="noteDraft.title" maxlength="120" placeholder="Give your note a title..."></label>
+        <label class="field-label">CONTENT<textarea v-model="noteDraft.content" rows="8" maxlength="20000" placeholder="Start writing..."></textarea></label>
+        <div class="field-label">TAGS<div class="tag-picker"><button v-for="tag in tags" :key="tag.id" class="tag-chip" :class="{ active: noteDraft.tagIds.includes(tag.id) }" @click="noteDraft.tagIds = noteDraft.tagIds.includes(tag.id) ? noteDraft.tagIds.filter(id => id !== tag.id) : [...noteDraft.tagIds, tag.id]"><i :style="{ background: tag.color }"></i>{{ tag.name }} <span>{{ noteDraft.tagIds.includes(tag.id) ? '✓' : '+' }}</span></button><span v-if="!tags.length" class="muted">Create tags to organize your notes.</span></div></div>
+        <div class="modal-actions"><button class="subtle-button" @click="editorOpen = false">Cancel</button><button class="primary-button" @click="saveNote">Save note <span>↗</span></button></div>
+      </section>
+    </div>
+
+    <div v-if="detailNote" class="modal-backdrop" @click.self="detailNote = null"><section class="modal detail-modal"><div class="modal-head"><span class="eyebrow">NOTE DETAILS</span><button class="icon-button" @click="detailNote = null">×</button></div><div class="detail-meta">{{ detailNote.is_pinned ? '⌖ PINNED · ' : '' }}{{ formatDate(detailNote.updated_at) }}</div><h2>{{ detailNote.title }}</h2><p class="detail-content">{{ detailNote.content || 'No additional text.' }}</p><div class="note-tags detail-tags"><span v-for="tag in detailNote.tags" :key="tag.id" class="mini-tag"><i :style="{ background: tag.color }"></i>{{ tag.name }}</span></div><div class="modal-actions"><button class="danger-button" @click="deleteNote(detailNote)">Delete</button><span class="spacer"></span><button class="subtle-button" @click="togglePin(detailNote)">{{ detailNote.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="primary-button" @click="openEdit(detailNote)">Edit note</button></div></section></div>
+
+    <div v-if="tagManagerOpen" class="modal-backdrop" @click.self="tagManagerOpen = false"><section class="modal tag-manager"><div class="modal-head"><div><span class="eyebrow">MAKE IT YOURS</span><h2>Manage tags</h2></div><button class="icon-button" @click="tagManagerOpen = false">×</button></div><div v-if="!tags.length" class="muted tag-empty">No tags yet. Create one to start organizing.</div><div v-for="tag in tags" :key="tag.id" class="managed-tag"><span class="tag-swatch" :style="{ background: tag.color }"></span><span class="managed-tag-name">{{ tag.name }}</span><span class="muted">{{ tag.note_count }} notes</span><button class="icon-button" @click="openTagEditor(tag)">✎</button><button class="icon-button danger-text" @click="deleteTag(tag)">×</button></div><div class="modal-actions"><button class="subtle-button" @click="tagManagerOpen = false">Done</button><button class="primary-button" @click="tagManagerOpen = false; openTagEditor()">＋ Create tag</button></div></section></div>
+
+    <div v-if="tagEditorOpen" class="modal-backdrop tag-editor-layer" @click.self="tagEditorOpen = false"><section class="modal tag-editor"><div class="modal-head"><div><span class="eyebrow">TAG SETTINGS</span><h2>{{ editingTag ? 'Edit tag' : 'New tag' }}</h2></div><button class="icon-button" @click="tagEditorOpen = false">×</button></div><label class="field-label">TAG NAME<input v-model="tagDraft.name" maxlength="24" placeholder="e.g. Ideas, Work, Personal"></label><div class="field-label">COLOR<div class="color-options"><button v-for="color in colors" :key="color" :style="{ background: color }" :class="{ chosen: tagDraft.color === color }" @click="tagDraft.color = color" :aria-label="'Choose ' + color"></button><input type="color" v-model="tagDraft.color" aria-label="Custom tag color"></div></div><div class="modal-actions"><button class="subtle-button" @click="tagEditorOpen = false">Cancel</button><button class="primary-button" @click="saveTag">Save tag</button></div></section></div>
+    <transition name="toast"><div v-if="toast" class="toast-message">{{ toast }}</div></transition>
   </main>
 </template>
