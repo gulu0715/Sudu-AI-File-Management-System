@@ -159,7 +159,7 @@ test('MySQL schema, transactions, indexes and relationship integrity', async (t)
     const [mapped] = await attachTags([
       { id: noteId, title: 'tag-cascade', content: '', is_pinned: 0 }
     ]);
-    assert.deepEqual(mapped[0].tags.map((tag) => tag.id), [Number(tagToKeep)]);
+    assert.deepEqual(mapped.tags.map((tag) => tag.id), [Number(tagToKeep)]);
   });
 
   await t.test('deleting a note cascades to all note/tag links', async () => {
