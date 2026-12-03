@@ -99,6 +99,8 @@ npm test
 
 The tests use Node.js's built-in test runner and cover ID parsing, note validation, tag assignment input, tag names, and tag colors.
 
+GitHub Actions runs the same test suite and the production frontend build on pushes to `main` and pull requests targeting `main`.
+
 ## Deployment
 
 The production application is deployed on Railway. The app service reads Railway's `MYSQL*` environment variables through service variable references. Do not commit production credentials or local `.env` files.
