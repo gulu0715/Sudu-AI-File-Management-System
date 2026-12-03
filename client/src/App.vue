@@ -445,7 +445,7 @@ onBeforeUnmount(() => {
         <button v-if="search" class="clear-search" @click="search = ''" aria-label="Clear search">×</button>
       </div>
       <div v-if="searchHistory.length && search" class="search-history">
-        <span>RECENT</span><button v-for="item in searchHistory" :key="item" @click="search = item">{{ item }}</button>
+        <button v-for="item in searchHistory" :key="item" @click="search = item">{{ item }}</button>
       </div>
       <div class="tag-heading"><button class="text-button" @click="tagManagerOpen = true">Manage tags <span>↗</span></button></div>
       <div class="tag-row" role="group" aria-label="Filter notes by tag">
