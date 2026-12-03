@@ -1,24 +1,8 @@
 const express = require('express');
 const { pool } = require('../config/database');
+const { parseId, validateNote } = require('../utils/validation');
 
 const router = express.Router();
-
-function parseId(value) {
-  const id = Number(value);
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
-
-function validateNote(body) {
-  const title = typeof body.title === 'string' ? body.title.trim() : '';
-  const content = typeof body.content === 'string' ? body.content : '';
-  const tagIds = body.tagIds === undefined ? [] : body.tagIds;
-  if (!title || title.length > 120) return { error: 'Title is required and must be 120 characters or fewer.' };
-  if (content.length > 20000) return { error: 'Content must be 20,000 characters or fewer.' };
-  if (!Array.isArray(tagIds) || tagIds.length > 30 || tagIds.some((id) => !parseId(id))) {
-    return { error: 'tagIds must be an array of valid tag IDs.' };
-  }
-  return { value: { title, content, tagIds: [...new Set(tagIds.map(Number))] } };
-}
 
 async function attachTags(rows) {
   if (!rows.length) return [];
