@@ -5,6 +5,7 @@ const notes = ref([]);
 const tags = ref([]);
 const loading = ref(true);
 const errorMessage = ref('');
+const tagsErrorMessage = ref('');
 const toast = ref('');
 const search = ref('');
 const activeTag = ref('all');
@@ -29,7 +30,8 @@ const noteDraft = ref({ id: null, title: '', content: '', tagIds: [], isPinned: 
 const searchHistory = ref([]);
 let toastTimer;
 let pressTimer;
-let loadSequence = 0;
+let notesLoadSequence = 0;
+let tagsLoadSequence = 0;
 let pointerDown = false;
 let pointerStart = null;
 let dragSelecting = false;
@@ -46,8 +48,10 @@ const filteredNotes = computed(() => {
     return matchesSearch && matchesTag;
   });
 });
-const pageCount = computed(() => Math.max(1, Math.ceil(filteredNotes.value.length / pageSize.value)));
-const visibleNotes = computed(() => filteredNotes.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value));
+const pageCount = computed(() => pageSize.value === 'all' ? 1 : Math.max(1, Math.ceil(filteredNotes.value.length / pageSize.value)));
+const visibleNotes = computed(() => pageSize.value === 'all'
+  ? filteredNotes.value
+  : filteredNotes.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value));
 const selectedVisible = computed(() => visibleNotes.value.length > 0 && visibleNotes.value.every((note) => selectedIds.value.includes(note.id)));
 
 watch([search, activeTag, pageSize], () => { page.value = 1; selectedIds.value = []; selectionMode.value = false; });
@@ -69,25 +73,71 @@ async function request(path, options = {}) {
   }
   return response.status === 204 ? null : response.json();
 }
-async function loadData() {
-  const currentLoad = ++loadSequence;
-  loading.value = true;
+function updateTagCountsFromNotes() {
+  const counts = new Map(tags.value.map((tag) => [Number(tag.id), 0]));
+
+  for (const note of notes.value) {
+    for (const tag of note.tags || []) {
+      const tagId = Number(tag.id);
+      if (counts.has(tagId)) counts.set(tagId, counts.get(tagId) + 1);
+    }
+  }
+
+  tags.value = tags.value.map((tag) => ({
+    ...tag,
+    note_count: counts.get(Number(tag.id)) || 0
+  }));
+}
+function syncNoteTagsWithTagList() {
+  const tagsById = new Map(tags.value.map((tag) => [Number(tag.id), tag]));
+  notes.value = notes.value.map((note) => ({
+    ...note,
+    tags: (note.tags || [])
+      .map((tag) => tagsById.get(Number(tag.id)))
+      .filter(Boolean)
+  }));
+
+  if (detailNote.value) {
+    detailNote.value = notes.value.find((note) => note.id === detailNote.value.id) || null;
+  }
+}
+async function loadNotes({ showLoading = false } = {}) {
+  const currentRequest = ++notesLoadSequence;
+  if (showLoading) loading.value = true;
   errorMessage.value = '';
 
   try {
-    const [noteData, tagData] = await Promise.all([request('/api/notes'), request('/api/tags')]);
-    if (currentLoad !== loadSequence) return;
+    const noteData = await request('/api/notes');
+    if (currentRequest !== notesLoadSequence) return false;
 
     notes.value = noteData.notes;
-    tags.value = tagData.tags;
-
     if (detailNote.value) {
       detailNote.value = noteData.notes.find((note) => note.id === detailNote.value.id) || null;
     }
+    updateTagCountsFromNotes();
+    return true;
   } catch (error) {
-    if (currentLoad === loadSequence) errorMessage.value = error.message;
+    if (currentRequest === notesLoadSequence) errorMessage.value = error.message;
+    return false;
   } finally {
-    if (currentLoad === loadSequence) loading.value = false;
+    if (currentRequest === notesLoadSequence) loading.value = false;
+  }
+}
+async function loadTags() {
+  const currentRequest = ++tagsLoadSequence;
+
+  try {
+    const tagData = await request('/api/tags');
+    if (currentRequest !== tagsLoadSequence) return false;
+
+    tags.value = tagData.tags;
+    tagsErrorMessage.value = '';
+    syncNoteTagsWithTagList();
+    updateTagCountsFromNotes();
+    return true;
+  } catch (error) {
+    if (currentRequest === tagsLoadSequence) tagsErrorMessage.value = error.message;
+    return false;
   }
 }
 function closeCardMenu() {
@@ -130,7 +180,7 @@ async function saveNote() {
       notify('Note created');
     }
     editorOpen.value = false;
-    await loadData();
+    await loadNotes();
   } catch (error) {
     notify(error.message);
   } finally {
@@ -149,7 +199,7 @@ async function togglePin(note) {
       method: 'PATCH',
       body: JSON.stringify({ isPinned: !wasPinned })
     });
-    await loadData();
+    await loadNotes();
     notify(wasPinned ? 'Removed from Pinned' : 'Pinned note');
   } catch (error) {
     notify(error.message);
@@ -169,7 +219,7 @@ async function deleteNote(note) {
     if (detailNote.value?.id === note.id) detailNote.value = null;
     selectedIds.value = selectedIds.value.filter((id) => id !== note.id);
     if (!selectedIds.value.length) selectionMode.value = false;
-    await loadData();
+    await loadNotes();
     notify('Note deleted');
   } catch (error) {
     notify(error.message);
@@ -263,7 +313,7 @@ async function batchDelete() {
     });
     notify(result.deletedCount + ' notes deleted');
     cancelSelection();
-    await loadData();
+    await loadNotes();
   } catch (error) {
     notify(error.message);
   } finally {
@@ -284,13 +334,12 @@ async function saveTag() {
   try {
     if (editingTag.value) {
       await request('/api/tags/' + editingTag.value.id, { method: 'PATCH', body: JSON.stringify({ name, color: tagDraft.value.color }) });
-      notify('Tag updated');
     } else {
       await request('/api/tags', { method: 'POST', body: JSON.stringify({ name, color: tagDraft.value.color }) });
-      notify('Tag created');
     }
     tagEditorOpen.value = false;
-    await loadData();
+    const refreshed = await loadTags();
+    notify(refreshed ? (editingTag.value ? 'Tag updated' : 'Tag created') : 'Tag saved, but the tag section could not refresh.');
   } catch (error) {
     notify(error.message);
   } finally {
@@ -306,8 +355,8 @@ async function deleteTag(tag) {
     await request('/api/tags/' + tag.id, { method: 'DELETE' });
     noteDraft.value.tagIds = noteDraft.value.tagIds.filter((id) => Number(id) !== Number(tag.id));
     if (activeTag.value === String(tag.id)) activeTag.value = 'all';
-    await loadData();
-    notify('Tag deleted');
+    const refreshed = await loadTags();
+    notify(refreshed ? 'Tag deleted' : 'Tag deleted, but the tag section could not refresh.');
   } catch (error) {
     notify(error.message);
   } finally {
@@ -329,7 +378,8 @@ function onKeydown(event) {
   }
 }
 onMounted(() => {
-  loadData();
+  loadNotes({ showLoading: true });
+  loadTags();
   window.addEventListener('keydown', onKeydown);
   window.addEventListener('pointerdown', onGlobalPointerDown);
   window.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -349,13 +399,15 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="Aurora Notes home">
-        <span class="brand-mark">✦</span>
-        <span class="brand-copy"><strong>Aurora Notes</strong><small>A LITTLE SPACE FOR BIG IDEAS</small></span>
-      </a>
-      <button class="primary-button new-note-button" @click="openNewNote"><span>＋</span> New note</button>
-    </header>
+    <div class="topbar-fixed">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Aurora Notes home">
+          <span class="brand-mark">✦</span>
+          <span class="brand-copy"><strong>Aurora Notes</strong><small>A LITTLE SPACE FOR BIG IDEAS</small></span>
+        </a>
+        <button class="primary-button new-note-button" @click="openNewNote"><span>＋</span> New note</button>
+      </header>
+    </div>
 
     <section class="welcome-row">
       <div><span class="eyebrow">YOUR PERSONAL WORKSPACE</span><h1>Thoughts, <span>in their place.</span></h1><p>Keep the little things that matter, all in one quiet space.</p></div>
@@ -380,6 +432,7 @@ onBeforeUnmount(() => {
         </button>
         <button class="add-tag-chip" @click="openTagEditor()">＋ Add tag</button>
       </div>
+      <p v-if="tagsErrorMessage" class="tag-refresh-error">Could not refresh tags: {{ tagsErrorMessage }} <button class="text-button" @click="loadTags">Retry</button></p>
     </section>
 
     <section class="notes-section">
@@ -393,14 +446,14 @@ onBeforeUnmount(() => {
             <button class="icon-button" @click="cancelSelection" aria-label="Cancel selection">×</button>
           </template>
           <template v-else>
-            <label class="page-size">Show <select v-model.number="pageSize"><option v-for="n in [2,4,6,8,10,12]" :key="n" :value="n">{{ n }}</option></select></label>
+            <label class="page-size">Show <select v-model="pageSize"><option v-for="n in [2,4,6,8,10,12]" :key="n" :value="n">{{ n }}</option><option value="all">无</option></select></label>
             <div class="segmented"><button :class="{ active: viewMode === 'grid' }" @click="viewMode = 'grid'" aria-label="Grid view">▦</button><button :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'" aria-label="List view">☷</button></div>
           </template>
         </div>
       </div>
 
       <div v-if="loading" class="empty-state"><div class="loader"></div><h3>Gathering your notes</h3><p>Connecting to your workspace...</p></div>
-      <div v-else-if="errorMessage" class="empty-state"><span class="empty-icon">!</span><h3>Could not load your notes</h3><p>{{ errorMessage }}</p><button class="primary-button" @click="loadData">Try again</button></div>
+      <div v-else-if="errorMessage" class="empty-state"><span class="empty-icon">!</span><h3>Could not load your notes</h3><p>{{ errorMessage }}</p><button class="primary-button" @click="loadNotes({ showLoading: true })">Try again</button></div>
       <div v-else-if="!filteredNotes.length" class="empty-state"><span class="empty-icon">✧</span><h3>{{ search ? 'No matching notes' : 'A fresh page' }}</h3><p>{{ search ? 'Try another keyword or clear your search.' : 'Create your first note and let the ideas begin.' }}</p><button v-if="!search" class="primary-button" @click="openNewNote">Create a note <span>＋</span></button></div>
       <div v-else class="notes-grid" :class="{ 'list-view': viewMode === 'list' }">
         <article v-for="note in visibleNotes" :key="note.id" :data-note-id="note.id" class="note-card" :class="{ pinned: note.is_pinned, selected: selectedIds.includes(note.id) }"
@@ -416,7 +469,7 @@ onBeforeUnmount(() => {
           <span v-if="selectionMode" class="selection-mark">{{ selectedIds.includes(note.id) ? '✓' : '' }}</span>
         </article>
       </div>
-      <div v-if="!loading && filteredNotes.length > pageSize" class="pagination"><button :disabled="page === 1" @click="page--">←</button><span>{{ page }} / {{ pageCount }}</span><button :disabled="page === pageCount" @click="page++">→</button></div>
+      <div v-if="!loading && pageSize !== 'all' && filteredNotes.length > pageSize" class="pagination"><button :disabled="page === 1" @click="page--">←</button><span>{{ page }} / {{ pageCount }}</span><button :disabled="page === pageCount" @click="page++">→</button></div>
       <p class="gesture-hint" v-if="!loading && filteredNotes.length">Tip: press and hold a note to select multiple notes.</p>
     </section>
 

@@ -17,7 +17,7 @@ A full-stack note and file-style content management application created for the 
 - Pin and unpin notes; pinned notes are sorted first.
 - Search note titles and content.
 - Switch between grid and list layouts.
-- Choose page sizes of 2, 4, 6, 8, 10, or 12 notes.
+- Choose page sizes of 2, 4, 6, 8, 10, 12, or `无` (show all matching notes without pagination).
 - Select multiple notes with a long press, extend the selection by dragging across cards, and delete selected notes in one action.
 - Responsive layout for desktop and mobile screens.
 
@@ -27,6 +27,14 @@ A full-stack note and file-style content management application created for the 
 - `server/` — Express API, database connection, route handlers, and validation tests.
 - `database/schema.sql` — SQL reference schema.
 - `.env.example` — local environment variable template.
+
+## Module documentation
+
+- [Frontend](client/README.md) — Vue application structure, data refresh behaviour, fixed header, and note display options.
+- [Backend API](server/README.md) — Express routes, environment variables, validation, and error handling.
+- [Unit tests](server/test/README.md) — local test commands and unit-test coverage.
+- [Database](database/README.md) — schema, table relationships, and initialization.
+- [GitHub Actions](.github/README.md) — main-branch CI and the separate test-branch workflow.
 
 ## Run locally
 
@@ -97,7 +105,7 @@ Run the automated server validation tests from the repository root:
 npm test
 ```
 
-The tests use Node.js's built-in test runner and cover ID parsing, note creation and partial-update validation, tag validation, and note-to-tag response mapping.
+The tests use Node.js's built-in test runner and cover ID parsing, note creation and partial-update validation, tag validation, and note-to-tag response mapping. Additional MySQL/API regression scripts are maintained on dedicated `test/*` branches and are kept separate from production application changes.
 
 GitHub Actions runs the same test suite and the production frontend build on pushes to `main` and pull requests targeting `main`.
 
@@ -125,7 +133,7 @@ The following entries summarize actual AI-assisted development tasks and the cha
 - **Prompt summary:** Implement the approved Vue 3 notes interface and connect its note, tag, search, pin, view, and selection actions to the API.
 - **AI suggestion:** Use Vue Composition API state and computed filtering, with reusable request handling for the REST endpoints.
 - **Changes reviewed or made:** Kept the approved visual design separate from API behavior; implemented CRUD actions, tag assignment, pagination, and batch deletion; completed the long-press and drag-across selection interaction.
-- **Verification:** The user confirmed the deployed CRUD and tag workflows work. The drag-selection interaction should be included in the next regression pass.
+- **Verification:** The user confirmed that CRUD, tag operations, long-press selection, drag selection, batch deletion, editing, and list refresh all work. The frontend now refreshes notes and tags independently.
 
 ### 3. Railway deployment and database startup
 
@@ -136,4 +144,4 @@ The following entries summarize actual AI-assisted development tasks and the cha
 
 ## Current status
 
-The deployed CRUD and database workflows have been confirmed by manual testing. Remaining work is focused on regression testing and interaction reliability before the separate visual/UI refinement pass.
+The user-confirmed note and tag workflows are working. The frontend uses independent note/tag refresh paths, a viewport-fixed top action bar, and an optional unpaginated notes view. Visual refinement remains a separate follow-up task.
