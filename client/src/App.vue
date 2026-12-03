@@ -424,7 +424,7 @@ onBeforeUnmount(() => {
     </div>
 
     <section class="welcome-row">
-      <div><h1>Thoughts, <span>in their place.</span></h1></div>
+      <div><h1>Notes, <span>the crystallization of thought</span></h1></div>
     </section>
 
     <section class="toolbar-panel">
