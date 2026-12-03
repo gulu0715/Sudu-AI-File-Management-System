@@ -121,3 +121,61 @@ h1,h2,h3,p{margin-top:0}.welcome-row h1{font:700 clamp(27px,4vw,38px)/1.2 Manrop
   .welcome-row p{max-width:30rem;line-height:1.55}
   .notes-heading{margin-bottom:8px}
 }
+
+
+/* Search matches stay as escaped text nodes; only the matching range is emphasized. */
+.search-highlight{
+  padding:0 2px;
+  border-radius:3px;
+  background:rgba(249,205,105,.22);
+  color:#ffe2a0;
+  box-shadow:inset 0 -1px 0 rgba(249,205,105,.55);
+  -webkit-box-decoration-break:clone;
+  box-decoration-break:clone;
+}
+
+/* Give the writing and reading surfaces more room on desktop only. */
+@media(min-width:561px){
+  .note-editor{
+    width:min(760px,calc(100vw - 72px));
+    padding:30px 32px 28px;
+  }
+  .note-editor .modal-head h2{
+    font-size:25px;
+  }
+  .note-editor .field-label{
+    margin:18px 0;
+    font-size:10px;
+  }
+  .note-editor .field-label input,
+  .note-editor .field-label textarea{
+    padding:13px 14px;
+    font-size:14px;
+  }
+  .note-editor .field-label textarea{
+    min-height:280px;
+    line-height:1.75;
+  }
+  .note-editor .modal-actions{
+    margin-top:28px;
+  }
+  .detail-modal{
+    width:min(800px,calc(100vw - 72px));
+    padding:34px 36px 30px;
+  }
+  .detail-modal h2{
+    font-size:30px;
+    line-height:1.3;
+  }
+  .detail-content{
+    min-height:160px;
+    font-size:15px;
+    line-height:1.9;
+  }
+  .detail-modal .detail-meta{
+    font-size:10px;
+  }
+  .detail-modal .detail-tags{
+    margin-top:22px;
+  }
+}
