@@ -426,9 +426,9 @@ onBeforeUnmount(() => {
   <main class="app-shell">
     <div class="topbar-fixed">
       <header class="topbar">
-        <a class="brand" href="/" aria-label="四角星首页">
+        <a class="brand" href="/" aria-label="Four-Point Star首页">
           <span class="brand-mark">✦</span>
-          <span class="brand-copy"><strong>四角星</strong></span>
+          <span class="brand-copy"><strong>Four-Point Star</strong></span>
         </a>
         <button class="primary-button new-note-button" @click="openNewNote"><span>＋</span> New note</button>
       </header>
@@ -488,7 +488,7 @@ onBeforeUnmount(() => {
           @click="handleCardClick(note)" @pointerdown="startPress(note, $event)" @pointerenter="dragSelect(note)">
           <div class="note-card-top"><span v-if="note.is_pinned" class="pin-label">⌖ PINNED</span><span v-else class="note-date">{{ formatDate(note.updated_at) }}</span>
             <div class="card-menu" @click.stop><button class="more-button" :aria-label="'Actions for ' + note.title" @click="toggleCardMenu(note)">···</button>
-              <div v-if="openMenuNoteId === note.id" class="menu-popover"><button @click="detailNote = note; closeCardMenu()">Open</button><button @click="openEdit(note)">Edit</button><button :disabled="pendingNoteIds.includes(note.id)" @click="togglePin(note)">{{ note.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="menu-danger" :disabled="pendingNoteIds.includes(note.id)" @click="deleteNote(note)">Delete</button></div>
+              <div v-if="openMenuNoteId === note.id" class="menu-popover"><button @click="openEdit(note)">Edit note</button><button :disabled="pendingNoteIds.includes(note.id)" @click="togglePin(note)">{{ note.is_pinned ? 'Unpin' : 'Pin' }}</button><button class="menu-danger" :disabled="pendingNoteIds.includes(note.id)" @click="deleteNote(note)">Delete</button></div>
             </div>
           </div>
           <h3><template v-for="(part, index) in highlightParts(note.title)" :key="index"><mark v-if="part.match" class="search-highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></h3>
