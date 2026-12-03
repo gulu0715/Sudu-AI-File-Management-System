@@ -132,30 +132,30 @@ Additional MySQL and HTTP API regression scripts are run on dedicated test branc
 
 This pre-task implementation does not include user accounts, authentication, authorization, or per-user data separation. Visitors to the same live instance share the same notes and tags, and the public API allows changes. It is a shared demonstration workspace, not a private multi-user notes service. Do not enter passwords, personal information, or other sensitive content.
 
-## AI-assisted development record
+## Development Process
 
-The following entries summarize representative AI-assisted tasks, the suggestions considered, the implementation work, and how the result was checked. They describe the development process rather than claiming that AI produced the whole project.
+AI tools were used as development assistance for planning, implementation ideas, and troubleshooting. The following three examples summarize representative prompts and responses from the development work. Prompt and AI-output descriptions are concise summaries, not verbatim chat transcripts.
 
-### 1. Notes and tags API
+### 1. Notes and tags REST API
 
-- **Prompt summary:** Implement note and tag CRUD endpoints using Express and MySQL, including pin state and tag assignment.
-- **AI suggestion considered:** Separate note and tag route modules, use a junction table for the many-to-many relationship, and validate input on the server.
-- **Implementation:** The API uses separate route modules, parameterized SQL, validation helpers, and transactions when note/tag relationships are changed.
-- **Verification:** Note and tag workflows were exercised through the deployed application; server-side validation is covered by automated unit tests.
+- **Prompt used (summary):** Help plan RESTful CRUD endpoints for notes and tags using Express and MySQL, including pin state and tag assignment.
+- **AI output (summary):** Suggested separating note and tag routes, representing the many-to-many note/tag relationship with a junction table, validating request data on the server, and using parameterized SQL.
+- **What I changed and how I verified it:** Implemented separate route modules, validation helpers, parameterized queries, and database transactions for note/tag relationship updates. I checked the API workflows through the deployed application and ran the server unit tests in GitHub Actions.
+- **Why I made these changes:** The separation keeps note and tag responsibilities easier to maintain. The junction table represents multiple tags per note, while validation, parameterized queries, and transactions help protect data consistency.
 
-### 2. Vue application interactions
+### 2. Vue notes interface and interactions
 
-- **Prompt summary:** Connect the Vue notes interface to the REST API and support search, tags, pinning, grid/list views, and multi-selection.
-- **AI suggestion considered:** Keep UI state in Vue, use computed filtering, and centralize API request handling.
-- **Implementation:** The frontend includes note and tag management, long-press and drag selection, batch deletion, independent note/tag refresh paths, a viewport-fixed top bar, and an option to display all filtered notes.
-- **Verification:** The core CRUD, tag, pin, selection, batch-delete, editing, and refresh workflows were manually checked in the live application. Browser-based E2E automation is not yet part of the main CI workflow.
+- **Prompt used (summary):** Help connect a Vue notes interface to the REST API and support search, tags, pinning, grid/list views, and multi-selection.
+- **AI output (summary):** Suggested using Vue state and computed filtering for the interface, together with a reusable API request helper.
+- **What I changed and how I verified it:** Built the note and tag management interface with search highlighting, pin/unpin, grid/list layouts, pagination, long-press and drag selection, batch deletion, independent note/tag refresh paths, and a fixed top bar. I manually checked the main workflows and desktop/mobile layouts in the live application. The main CI does not currently include browser-based end-to-end tests.
+- **Why I made these changes:** Computed filtering keeps the displayed notes synchronized with search and tag selections. Separate note and tag refresh paths avoid unnecessary API requests, while the responsive layouts keep the same core workflows usable on desktop and mobile.
 
-### 3. Railway deployment and database initialization
+### 3. Railway deployment and database configuration
 
-- **Prompt summary:** Deploy the Vue/Express app with an online MySQL database without committing production credentials.
-- **AI suggestion considered:** Build the Vue assets and serve them through Express, while reading database settings from the hosting environment.
-- **Implementation:** Railway hosts the application and MySQL as separate services. The backend reads Railway-provided database variables and initializes missing tables at startup.
-- **Verification:** The Railway production deployment was checked against the latest `main` commit, and the application and database services were reported online.
+- **Prompt used (summary):** Help plan deployment of the Vue/Express application with a hosted MySQL database while keeping production credentials out of source control.
+- **AI output (summary):** Suggested building the Vue frontend and serving its static assets through Express, and reading database connection settings from the hosting environment.
+- **What I changed and how I verified it:** Deployed the application and MySQL as separate Railway services. The Express application serves the built Vue frontend and REST API, and reads Railway-provided database environment variables. I checked the Railway deployment status and confirmed that the application and database services were running successfully.
+- **Why I made these changes:** Hosting the application and database as separate services keeps their responsibilities distinct. Environment-provided credentials avoid committing production secrets, and serving the frontend and API from one application origin keeps the deployed request flow straightforward.
 
 ## Current status
 
