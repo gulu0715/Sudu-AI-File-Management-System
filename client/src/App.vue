@@ -153,6 +153,10 @@ function onPointerMove(event) {
   if (selectionMode.value) {
     dragSelecting = true;
     suppressClick = true;
+    const card = event.target.closest?.('[data-note-id]');
+    const noteId = Number(card?.dataset.noteId);
+    const targetNote = visibleNotes.value.find((note) => note.id === noteId);
+    if (targetNote) dragSelect(targetNote);
   }
 }
 function dragSelect(note) {
@@ -312,7 +316,7 @@ onBeforeUnmount(() => {
       <div v-else-if="errorMessage" class="empty-state"><span class="empty-icon">!</span><h3>Could not load your notes</h3><p>{{ errorMessage }}</p><button class="primary-button" @click="loadData">Try again</button></div>
       <div v-else-if="!filteredNotes.length" class="empty-state"><span class="empty-icon">✧</span><h3>{{ search ? 'No matching notes' : 'A fresh page' }}</h3><p>{{ search ? 'Try another keyword or clear your search.' : 'Create your first note and let the ideas begin.' }}</p><button v-if="!search" class="primary-button" @click="openNewNote">Create a note <span>＋</span></button></div>
       <div v-else class="notes-grid" :class="{ 'list-view': viewMode === 'list' }">
-        <article v-for="note in visibleNotes" :key="note.id" class="note-card" :class="{ pinned: note.is_pinned, selected: selectedIds.includes(note.id) }"
+        <article v-for="note in visibleNotes" :key="note.id" :data-note-id="note.id" class="note-card" :class="{ pinned: note.is_pinned, selected: selectedIds.includes(note.id) }"
           @click="handleCardClick(note)" @pointerdown="startPress(note, $event)" @pointerenter="dragSelect(note)">
           <div class="note-card-top"><span v-if="note.is_pinned" class="pin-label">⌖ PINNED</span><span v-else class="note-date">{{ formatDate(note.updated_at) }}</span>
             <div class="card-menu" @click.stop><button class="more-button" :aria-label="'Actions for ' + note.title" @click="note._menu = !note._menu">···</button>
