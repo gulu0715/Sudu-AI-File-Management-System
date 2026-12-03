@@ -30,9 +30,17 @@ if (fs.existsSync(clientDist)) {
 }
 
 app.use((error, _req, res, _next) => {
-  const status = Number(error.status) || 500;
-  res.status(status).json({
-    error: status >= 500 ? 'Internal server error' : error.message
+  if (error.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Request body must be valid JSON.' });
+  }
+  if (error.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body is too large.' });
+  }
+
+  const requestedStatus = Number(error.status || error.statusCode);
+  const status = requestedStatus >= 400 && requestedStatus < 500 ? requestedStatus : 500;
+  return res.status(status).json({
+    error: status >= 500 ? 'Internal server error' : (error.message || 'Invalid request.')
   });
 });
 
